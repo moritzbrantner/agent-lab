@@ -14,6 +14,12 @@ def project_context(state, policy):
         [entry["name"], entry["arguments"], entry["result"]]
         for entry in state.working_memory
     ]
+    # Runtime-check feedback since the model's last reply is not a tool result,
+    # so it is projected explicitly.
+    last_reply = max(
+        (i for i, m in enumerate(state.messages) if m["role"] == "assistant"),
+        default=0,
+    )
     return [
         copy.deepcopy(state.messages[0]),
         {
@@ -21,6 +27,11 @@ def project_context(state, policy):
             "content": "Completed tools (name, args, result). No repeats.\n"
             + canonical({"completed": completed}),
         },
+        *(
+            copy.deepcopy(m)
+            for m in state.messages[last_reply + 1 :]
+            if m.get("feedback")
+        ),
     ]
 
 

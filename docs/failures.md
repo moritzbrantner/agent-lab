@@ -65,7 +65,9 @@ The scaffold then ends or accepts the run instead of giving the model feedback:
 
 These are the first slices for #51: return the existing check's verdict to the
 model as feedback inside the existing step and retry budgets. No threshold,
-evaluator or fixture changes. Instruction-protocol and tool-result-interpretation
+evaluator or fixture changes. `run(..., feedback=Feedback())` implements them
+([runtime](runtime.md#strategies)); the `handling` above describes the one-shot
+reference strategy, which is unchanged. Instruction-protocol and tool-result-interpretation
 are the most frequent classes, but no check detects them at runtime without the
 reference answer. They need a new check, such as a declared answer form or a
 comparison of the final answer with retained tool results.

@@ -3,6 +3,7 @@
 import asyncio
 import copy
 import inspect
+from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from typing import Protocol
 
@@ -169,8 +170,52 @@ def _ignore_event(kind, payload):
     """Default hook intentionally retains no content."""
 
 
-async def run(adapter, tools, config, state, emit=_ignore_event, *, checkpoint=None):
-    """Bounded orchestration; optional durable hooks run at authoritative boundaries."""
+def require_tool_use(state, tools):
+    """Default completion check: registered tools exist but none was used."""
+    if tools and state.tool_calls == 0:
+        return (
+            "Completion rejected: you finished without calling any tool. "
+            "Registered tools: " + ", ".join(sorted(tools)) + "."
+        )
+    return None
+
+
+@dataclass(frozen=True)
+class Feedback:
+    """Iterative strategy: existing runtime checks return their verdict to the model.
+
+    Without it, `run` is the one-shot reference: a malformed reply, an unknown
+    tool or a rejected tool argument ends the run, and any completion is accepted.
+    With it, each verdict becomes a message and the run continues inside the
+    unchanged step, retry and tool budgets. `completion(state, tools)` returns a
+    rejection text or None. Tools must raise ValueError, KeyError or TypeError only
+    before any effect; other tool exceptions stay terminal.
+    """
+
+    completion: Callable = require_tool_use
+    name: str = "runtime-check-feedback-v1"
+
+
+def _feedback(state, emit, check, text):
+    state.messages.append({"role": "user", "content": text, "feedback": check})
+    emit("feedback", {"check": check, "content": text})
+
+
+async def run(
+    adapter,
+    tools,
+    config,
+    state,
+    emit=_ignore_event,
+    *,
+    checkpoint=None,
+    feedback=None,
+):
+    """Bounded orchestration; optional durable hooks run at authoritative boundaries.
+
+    `feedback=None` is the one-shot reference strategy; a `Feedback` makes it
+    iterative.
+    """
 
     def save(stage):
         if checkpoint is not None:
@@ -186,23 +231,55 @@ async def run(adapter, tools, config, state, emit=_ignore_event, *, checkpoint=N
     if not state.messages:
         state.messages.append({"role": "user", "content": state.task})
     state.status = "running"
-    emit("state", {"status": state.status, "configuration": asdict(config)})
+    emit(
+        "state",
+        {
+            "status": state.status,
+            "configuration": asdict(config),
+            "tools": sorted(tools),
+            "feedback": feedback and feedback.name,
+        },
+    )
     try:
         while state.pending_calls or state.steps < config.max_steps:
             if state.pending_calls:
                 call = ToolCall(**state.pending_calls[0])
                 if call.name not in tools:
-                    raise RuntimeFailure(f"Unknown tool: {call.name}")
+                    if feedback is None:
+                        raise RuntimeFailure(f"Unknown tool: {call.name}")
+                    state.pending_calls.pop(0)
+                    _feedback(
+                        state,
+                        emit,
+                        "unknown-tool",
+                        f"Tool {call.name} is not registered and did not run. "
+                        + (
+                            "Registered tools: " + ", ".join(sorted(tools)) + "."
+                            if tools
+                            else "No tools are registered: reply with no calls."
+                        ),
+                    )
+                    save("feedback")
+                    continue
                 if state.tool_calls >= config.max_tool_calls:
                     raise RuntimeFailure("Tool budget exhausted")
                 state.active_call = asdict(call)
                 state.tool_calls += 1
                 emit("tool_request", asdict(call))
                 save("tool_started")
-                value = tools[call.name](copy.deepcopy(call.arguments))
-                if inspect.isawaitable(value):
-                    async with asyncio.timeout(config.request_timeout):
-                        value = await value
+                try:
+                    value = tools[call.name](copy.deepcopy(call.arguments))
+                    if inspect.isawaitable(value):
+                        async with asyncio.timeout(config.request_timeout):
+                            value = await value
+                except (ValueError, KeyError, TypeError) as error:
+                    if feedback is None:
+                        raise
+                    value = {
+                        "error": type(error).__name__,
+                        "message": str(error),
+                        "effect": "none",
+                    }
                 state.working_memory.append(
                     {
                         "name": call.name,
@@ -261,7 +338,28 @@ async def run(adapter, tools, config, state, emit=_ignore_event, *, checkpoint=N
                             name,
                             old + new if old is not None and new is not None else None,
                         )
-                    raise
+                    if feedback is None:
+                        raise
+                    reply = None
+                    cut_off = (
+                        error.usage.output_tokens is not None
+                        and error.usage.output_tokens >= config.max_output_tokens
+                    )
+                    _feedback(
+                        state,
+                        emit,
+                        "malformed-reply",
+                        "Your previous reply was not a valid JSON object with "
+                        "content and calls"
+                        + (
+                            f"; it was cut off at the {config.max_output_tokens}"
+                            "-token output limit. Reply more briefly."
+                            if cut_off
+                            else ". Reply again."
+                        ),
+                    )
+                    save("feedback")
+                    break
                 except Exception, asyncio.CancelledError:
                     if request_invocations is not None:
                         state.model_calls += (
@@ -269,6 +367,8 @@ async def run(adapter, tools, config, state, emit=_ignore_event, *, checkpoint=N
                         )
                     state.input_tokens = state.output_tokens = None
                     raise
+            if reply is None:
+                continue
             state.steps += 1
             state.model_calls += reply.model_calls - 1
             for name in ("input_tokens", "output_tokens"):
@@ -288,6 +388,11 @@ async def run(adapter, tools, config, state, emit=_ignore_event, *, checkpoint=N
             state.pending_calls = [asdict(call) for call in reply.calls]
             emit("model_response", asdict(reply))
             if not reply.calls:
+                rejection = feedback and feedback.completion(state, tools)
+                if rejection:
+                    _feedback(state, emit, "completion", rejection)
+                    save("feedback")
+                    continue
                 state.output = reply.content
                 state.status = "completed"
                 emit("state", {"status": state.status})

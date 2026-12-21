@@ -25,11 +25,13 @@ from agent_lab.repository_workload import (
     RepositoryTools,
     check_patch,
     fixture_manifest,
+    require_passing_check,
     resolve_conventions,
 )
 from agent_lab.runtime import (
     AgentConfig,
     AgentState,
+    Feedback,
     Reply,
     SequenceAdapter,
     ToolCall,
@@ -68,7 +70,15 @@ def reference_adapter():
 
 
 async def repository_run(
-    adapter, config, output, *, repeat=0, hardware=None, software=None, conventions=None
+    adapter,
+    config,
+    output,
+    *,
+    repeat=0,
+    hardware=None,
+    software=None,
+    conventions=None,
+    feedback=None,
 ):
     manifest = fixture_manifest()
     hardware, software = hardware or hardware_profile(), software or software_identity()
@@ -80,6 +90,8 @@ async def repository_run(
             "repository_fixture": digest(manifest),
             "convention_sourceRevision": conventions["sourceRevision"],
             "permission_profile": "historical-scoped-repair-v1",
+            # The one-shot reference strategy keeps its historical identity.
+            **({"strategy": feedback.name} if feedback else {}),
         },
     )
     run_id = digest(
@@ -132,7 +144,7 @@ async def repository_run(
         if before["status"] != "fail":
             raise ValueError("Historical negative control no longer fails")
         try:
-            await run(adapter, tools.registry(), config, state, emit)
+            await run(adapter, tools.registry(), config, state, emit, feedback=feedback)
         except Exception as error:
             agent_error = type(error).__name__
         evaluated = await check_patch(workspace)
@@ -161,6 +173,7 @@ async def repository_run(
             "agent_status": state.status,
             "agent_error": agent_error,
             "agent_output": state.output,
+            "feedback": [m["feedback"] for m in state.messages if m.get("feedback")],
         },
     )
     for name in (
@@ -220,16 +233,21 @@ async def experiment(output):
         max_output_tokens=512,
     )
     validate_manifest(asdict(strong), *inventory())
-    if hardware != manifest["hardware"]:
-        raise ValueError("Hardware drift")
+    # Every strategy runs on the same measured hardware, recorded in each result;
+    # drift from the baseline profile is reported, not a reason to refuse the run.
+    hardware_drift = hardware != manifest["hardware"]
     allowed = {p["model"] for p in manifest["profiles"].values()}
     groups, cold = {}, []
-    for label, profile in {
-        "reference-fixture": AgentConfig(
-            model="historical-reference", context_size=8192, max_output_tokens=512
-        ),
-        "local-model": strong,
-    }.items():
+    reference = AgentConfig(
+        model="historical-reference", context_size=8192, max_output_tokens=512
+    )
+    # One-shot strategies keep their historical configuration; the iterative
+    # strategy differs only by returning runtime-check verdicts.
+    for label, profile, feedback in (
+        ("reference-fixture", reference, None),
+        ("local-model", strong, None),
+        ("local-model-iterative", strong, Feedback(require_passing_check)),
+    ):
         await asyncio.to_thread(unload_experiment_models, allowed)
         groups[label] = []
         for repeat in range(6):
@@ -243,6 +261,7 @@ async def experiment(output):
                 hardware=hardware,
                 software=software,
                 conventions=conventions,
+                feedback=feedback,
             )
             (cold if repeat == 0 else groups[label]).append(result)
             print(
@@ -263,9 +282,16 @@ async def experiment(output):
         }
         for label, group in groups.items()
     }
-    report["comparisons"] = [
-        compare(a, b) for a, b in zip(*groups.values(), strict=True)
-    ]
+    report["comparisons"] = {
+        f"{candidate} vs {baseline}": [
+            compare(a, b)
+            for a, b in zip(groups[baseline], groups[candidate], strict=True)
+        ]
+        for baseline, candidate in (
+            ("reference-fixture", "local-model"),
+            ("local-model", "local-model-iterative"),
+        )
+    }
     output.mkdir(parents=True, exist_ok=True)
     (output / "results.jsonl").write_text("".join(canonical(r) + "\n" for r in results))
     atomic_json(output / "cold-results.json", cold)
@@ -277,6 +303,7 @@ async def experiment(output):
             "results_sha256": digest(results),
             "cold_sha256": digest(cold),
             "sourceRevision": conventions["sourceRevision"],
+            "baseline_hardware_drift": hardware_drift,
             "repository_task": fixture_manifest(),
         },
     )
