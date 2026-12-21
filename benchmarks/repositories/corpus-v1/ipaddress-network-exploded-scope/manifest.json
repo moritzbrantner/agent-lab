@@ -1,0 +1,59 @@
+{
+  "capabilities": [
+    "localization",
+    "string-formatting"
+  ],
+  "category": "localized-bug",
+  "checker": "historical-tests-v1",
+  "difficulty": "medium",
+  "difficulty_metrics": {
+    "changed_source_lines": 29,
+    "source_hunks": 1,
+    "workspace_source_files": 1
+  },
+  "editable": [
+    "src/ipaddress.py"
+  ],
+  "hidden": {
+    "expected.json": "2923249320c6bc72867f4d5d3a8de0e8b33167f6ce12e701755e2ddfc2444761",
+    "reference.patch": "bcd9aabfef5839d57347f76eb41550770e8c8be76308ceda951b409694b3d54c",
+    "test_ipaddress.py": "67c58e6db57ba7747ea8bf223d01368d351b40d9ae4451b8a2cf75cb80f305c1"
+  },
+  "hidden_tests": "test_ipaddress.py",
+  "id": "ipaddress-network-exploded-scope",
+  "instructions": {
+    "note": "Recorded from the source revision; none means the repository had no agent instruction files at that commit.",
+    "repository_local": []
+  },
+  "modules": [
+    "ipaddress"
+  ],
+  "provenance": {
+    "branch": "3.14",
+    "fix_commit": "0a1a050cfd29150208ee020ebc1a27b320341375",
+    "fix_committed": "2026-12-03T14:08:18Z",
+    "fix_subject": "[3.14] gh-161384: Fix IPv6Network.exploded with a scope ID (GH-162715) (#163092)",
+    "fixed": {
+      "src/ipaddress.py": "3a959dfacfcaec93d6df48a245a7249bbfbcba299a36a9223b8c75308582398b"
+    },
+    "issue": "gh-161384",
+    "license": "PSF-2.0 (see ../LICENSE)",
+    "source_commit": "2658f4c035b00d517b15532d3b65b0954af8252a",
+    "source_repository": "https://github.com/python/cpython",
+    "tests": {
+      "fail_to_pass": 1,
+      "pass_to_pass": 210,
+      "visible_passing": 211
+    }
+  },
+  "schema_version": 1,
+  "source_root": "src",
+  "split": "held-out",
+  "statement": "ipaddress: IPv6Network.exploded fails for networks with a scope ID\n\n### Bug report\n\nAfter gh-88178, `.exploded` works for a scoped `IPv6Address`, but a scoped `IPv6Network` still fails:\n\n```python\n>>> import ipaddress\n>>> n = ipaddress.IPv6Network('fe80::%eth0/64')\n>>> str(n)\n'fe80::%eth0/64'\n>>> n.exploded\nipaddress.AddressValueError: Only hex digits permitted in '%eth0' in 'fe80::%eth0'\n```\n\nI'd expect `'fe80:0000:0000:0000:0000:0000:0000:0000%eth0/64'`.\n\nThe network branch of `_BaseV6._explode_shorthand_ip_string` still re-parses `str(self.network_address)`,\nwhich includes the `%scope`. Building the hex from `int(self.network_address)` and appending the scope, like the\naddress branch, fixes it. I'm happy to send a PR with a test.\n\n\n### CPython versions tested on:\n\n3.13, 3.14, CPython main branch\n\n### Operating systems tested on:\n\nLinux\n\n<!-- gh-linked-prs -->\n### Linked PRs\n* gh-161398\n* gh-162715\n* gh-163091\n* gh-163092\n<!-- /gh-linked-prs -->",
+  "version": 1,
+  "visible_tests": "tests/test_ipaddress.py",
+  "workspace": {
+    "src/ipaddress.py": "e71e635a327979b64a0c76080747e7fc9314854cff034cc1bcdc92ad90e41b8e",
+    "tests/test_ipaddress.py": "8d648fd8465f0603140ce25b47214f2d139a636dfd2f6c3eefc6937b057fb301"
+  }
+}

@@ -1,0 +1,15 @@
+--- a/src/traceback.py
++++ b/src/traceback.py
+@@ -1453,7 +1453,11 @@
+                     )
+                 else:
+                     yield '    {}\n'.format(ltext)
+-        msg = self.msg or "<no detail available>"
++        try:
++            if not (msg := self.msg):
++                msg = "<no detail available>"
++        except TypeError:
++            pass
+         yield "{}{}{}: {}{}{}{}\n".format(
+             theme.type,
+             stype,

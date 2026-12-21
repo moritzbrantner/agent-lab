@@ -20,4 +20,7 @@ context, attachments, permission decisions, tool activity, and recoverable runs.
 unavailable on explicit workloads. The research roadmap is implemented; release
 readiness depends on measured correctness and resources, with negative results
 retained alongside successful experiments. The [failure taxonomy](docs/failures.md)
-classifies every failed release sample from its retained traces.
+classifies every failed release sample from its retained traces. The
+[historical repair corpus](docs/corpus.md) contains 35 real CPython bug fixes,
+split into development and held-out tasks and graded by the fix commits' own
+tests.

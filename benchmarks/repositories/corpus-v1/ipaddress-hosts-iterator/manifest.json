@@ -1,0 +1,60 @@
+{
+  "capabilities": [
+    "localization",
+    "multi-hunk-edit",
+    "return-type"
+  ],
+  "category": "api-contract",
+  "checker": "historical-tests-v1",
+  "difficulty": "small",
+  "difficulty_metrics": {
+    "changed_source_lines": 4,
+    "source_hunks": 2,
+    "workspace_source_files": 1
+  },
+  "editable": [
+    "src/ipaddress.py"
+  ],
+  "hidden": {
+    "expected.json": "3c2bf3fc24886ed28af6041d060e51e52d4527b6cb806ebdf9045d7787869202",
+    "reference.patch": "9b70aaf25b157a489a472ac066d23e8233a89228989f3cbb9f56af0517896a4f",
+    "test_ipaddress.py": "a2c87c82fcbb1e05a337c05044f97a803ec6e2d1ad73e829417e280252c4e29a"
+  },
+  "hidden_tests": "test_ipaddress.py",
+  "id": "ipaddress-hosts-iterator",
+  "instructions": {
+    "note": "Recorded from the source revision; none means the repository had no agent instruction files at that commit.",
+    "repository_local": []
+  },
+  "modules": [
+    "ipaddress"
+  ],
+  "provenance": {
+    "branch": "3.14",
+    "fix_commit": "060118ae918937d88760f384d0b0edf3f5251876",
+    "fix_committed": "2025-11-17T17:56:55Z",
+    "fix_subject": "[3.14] gh-141497: Make ipaddress.IP{v4,v6}Network.hosts() always returning an iterator (GH-141547) (GH-141673)",
+    "fixed": {
+      "src/ipaddress.py": "4cba28ab40dc34c685950535cf9adf6251bee5b63c82eed1f315d93853d4eaca"
+    },
+    "issue": "gh-141497",
+    "license": "PSF-2.0 (see ../LICENSE)",
+    "source_commit": "8db1aadd6503ac73fd02e2c8c20c31728828e344",
+    "source_repository": "https://github.com/python/cpython",
+    "tests": {
+      "fail_to_pass": 1,
+      "pass_to_pass": 210,
+      "visible_passing": 211
+    }
+  },
+  "schema_version": 1,
+  "source_root": "src",
+  "split": "development",
+  "statement": "Incomplete return type for ipaddress.IPv4Network.hosts()\n\n# Documentation\n\n(And also for ipaddress.IPv6Network.hosts())\n\nIn https://docs.python.org/3/library/ipaddress.html#ipaddress.IPv4Network.hosts and https://docs.python.org/3/library/ipaddress.html#ipaddress.IPv6Network.hosts the `hosts()` method is documented as returning an iterator, when in reality it can return an iterator _or a list_.\n\nThis extra return possibilty can be seen in https://github.com/python/cpython/blob/781cc68c3c814e46e6a74c3a6a32e0f9f8f7eb11/Lib/ipaddress.py#L1549 and https://github.com/python/cpython/blob/781cc68c3c814e46e6a74c3a6a32e0f9f8f7eb11/Lib/ipaddress.py#L2340\nand was introduced in 2020 in https://github.com/python/cpython/commit/8e9c47a947954c997d4b725f4551d50a1d896722, but was fixed only recently in typeshed: https://github.com/python/typeshed/commit/c0fed911d64e483e89dc2190aad057f93fc431d3\n\n<!-- gh-linked-prs -->\n### Linked PRs\n* gh-141547\n* gh-141673\n* gh-141695\n<!-- /gh-linked-prs -->",
+  "version": 1,
+  "visible_tests": "tests/test_ipaddress.py",
+  "workspace": {
+    "src/ipaddress.py": "319d9bb917ed63a378da0db7a21217f73fb84e8d185f2fefcce2d54154be1955",
+    "tests/test_ipaddress.py": "3df580d46e401b26d15fa943a283ac6fd9b8f2e414ae0d6def84071e6ff5beab"
+  }
+}

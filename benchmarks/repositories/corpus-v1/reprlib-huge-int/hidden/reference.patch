@@ -1,0 +1,79 @@
+diff --git a/Lib/reprlib.py b/Lib/reprlib.py
+index 441d1be4..ab182476 100644
+--- a/Lib/reprlib.py
++++ b/Lib/reprlib.py
+@@ -181,7 +181,22 @@ class Repr:
+         return s
+ 
+     def repr_int(self, x, level):
+-        s = builtins.repr(x) # XXX Hope this isn't too slow...
++        try:
++            s = builtins.repr(x)
++        except ValueError as exc:
++            assert 'sys.set_int_max_str_digits()' in str(exc)
++            # Those imports must be deferred due to Python's build system
++            # where the reprlib module is imported before the math module.
++            import math, sys
++            # Integers with more than sys.get_int_max_str_digits() digits
++            # are rendered differently as their repr() raises a ValueError.
++            # See https://github.com/python/cpython/issues/135487.
++            k = 1 + int(math.log10(abs(x)))
++            # Note: math.log10(abs(x)) may be overestimated or underestimated,
++            # but for simplicity, we do not compute the exact number of digits.
++            max_digits = sys.get_int_max_str_digits()
++            return (f'<{x.__class__.__name__} instance with roughly {k} '
++                    f'digits (limit at {max_digits}) at 0x{id(x):x}>')
+         if len(s) > self.maxlong:
+             i = max(0, (self.maxlong-3)//2)
+             j = max(0, self.maxlong-3-i)
+diff --git a/Lib/test/test_reprlib.py b/Lib/test/test_reprlib.py
+index 16623654..d5631efc 100644
+--- a/Lib/test/test_reprlib.py
++++ b/Lib/test/test_reprlib.py
+@@ -151,14 +151,38 @@ class ReprTests(unittest.TestCase):
+         eq(r(frozenset({1, 2, 3, 4, 5, 6, 7})), "frozenset({1, 2, 3, 4, 5, 6, ...})")
+ 
+     def test_numbers(self):
+-        eq = self.assertEqual
+-        eq(r(123), repr(123))
+-        eq(r(123), repr(123))
+-        eq(r(1.0/3), repr(1.0/3))
+-
+-        n = 10**100
+-        expected = repr(n)[:18] + "..." + repr(n)[-19:]
+-        eq(r(n), expected)
++        for x in [123, 1.0 / 3]:
++            self.assertEqual(r(x), repr(x))
++
++        max_digits = sys.get_int_max_str_digits()
++        for k in [100, max_digits - 1]:
++            with self.subTest(f'10 ** {k}', k=k):
++                n = 10 ** k
++                expected = repr(n)[:18] + "..." + repr(n)[-19:]
++                self.assertEqual(r(n), expected)
++
++        def re_msg(n, d):
++            return (rf'<{n.__class__.__name__} instance with roughly {d} '
++                    rf'digits \(limit at {max_digits}\) at 0x[a-f0-9]+>')
++
++        k = max_digits
++        with self.subTest(f'10 ** {k}', k=k):
++            n = 10 ** k
++            self.assertRaises(ValueError, repr, n)
++            self.assertRegex(r(n), re_msg(n, k + 1))
++
++        for k in [max_digits + 1, 2 * max_digits]:
++            self.assertGreater(k, 100)
++            with self.subTest(f'10 ** {k}', k=k):
++                n = 10 ** k
++                self.assertRaises(ValueError, repr, n)
++                self.assertRegex(r(n), re_msg(n, k + 1))
++            with self.subTest(f'10 ** {k} - 1', k=k):
++                n = 10 ** k - 1
++                # Here, since math.log10(n) == math.log10(n-1),
++                # the number of digits of n - 1 is overestimated.
++                self.assertRaises(ValueError, repr, n)
++                self.assertRegex(r(n), re_msg(n, k + 1))
+ 
+     def test_instance(self):
+         eq = self.assertEqual

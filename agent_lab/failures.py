@@ -67,6 +67,30 @@ SIGNATURES = {
         "deterministic_check": "check_patch tool",
         "handling": "check result returned to the model",
     },
+    "rejected-tool-arguments": {
+        "class": "tool-arguments",
+        "description": "Repository tool rejected its arguments before any effect.",
+        "deterministic_check": "repository tool argument validation",
+        "handling": "terminal in the one-shot strategy; feedback when iterative",
+    },
+    "edit-target-not-found": {
+        "class": "tool-arguments",
+        "description": "Step or tool budget spent; every edit missed its target text.",
+        "deterministic_check": "replace_text exact-match check",
+        "handling": "rejection returned to the model; budget ends the run",
+    },
+    "exploration-without-edit": {
+        "class": "planning",
+        "description": "Step or tool budget spent reading/searching without an edit.",
+        "deterministic_check": None,
+        "handling": "budget ends the run",
+    },
+    "budget-exhausted-after-edit": {
+        "class": "verification-recovery",
+        "description": "Edited, but no passing check before the budget ran out.",
+        "deterministic_check": "check_patch tool",
+        "handling": "check result returned to the model; budget ends the run",
+    },
     "tool-plan-deviation": {
         "class": "planning",
         "description": "Tool names or count differ from the reference decomposition.",
@@ -176,7 +200,12 @@ def classify(sample, trace, task, verification=None):
     responses, failures = of("model_response"), of("failure")
     requests = of("model_request")
     prompt = requests[0][1]["messages"][0]["content"] if requests else ""
-    registered = set(REPOSITORY_TOOLS if verification is not None else task["tools"])
+    if verification is None:
+        registered = set(task["tools"])
+    else:
+        # The runtime records the registry it ran with; corpus runs add tools.
+        states = [p["tools"] for _, p in of("state") if "tools" in p]
+        registered = set(states[0] if states else REPOSITORY_TOOLS)
     calls = [call for _, response in responses for call in response["calls"]]
     expected = task.get("expected")
     evidence = [seq for seq, _ in responses] + [seq for seq, _ in failures]
@@ -206,6 +235,16 @@ def classify(sample, trace, task, verification=None):
         observed["registered_tools"] = sorted(registered)
         if expected is not None and any(r["content"] == expected for _, r in responses):
             contributing.append("correct-content-discarded")
+    elif failures and responses and verification is not None:
+        signature = _repository_failure(sample, failures[-1][1], calls, of)
+        if signature is None:
+            return {
+                "class": "unclassified",
+                "reason": "runtime failure without an observable model cause",
+                "evidence_events": evidence,
+            }
+        observed["tool_names"] = [call["name"] for call in calls]
+        observed["agent_error"] = failures[-1][1]["category"]
     elif failures or not responses:
         return {
             "class": "unclassified",
@@ -261,6 +300,29 @@ def classify(sample, trace, task, verification=None):
         "observed": observed,
         "evidence_events": evidence,
     }
+
+
+def _repository_failure(sample, failure, calls, of):
+    """Signature of a repository run the runtime ended before completion."""
+    if failure["category"] in ("ValueError", "KeyError", "TypeError"):
+        return "rejected-tool-arguments"
+    config = sample["configuration"]
+    work = sample["work"]
+    if failure["category"] != "RuntimeFailure" or (
+        work["model_calls"] < config["max_steps"]
+        and work["tool_calls"] < config["max_tool_calls"]
+    ):
+        return None
+    edits = [
+        payload["value"]
+        for _, payload in of("tool_result")
+        if payload["name"] == "replace_text"
+    ]
+    if any(not (isinstance(v, dict) and "error" in v) for v in edits):
+        return "budget-exhausted-after-edit"
+    if edits:
+        return "edit-target-not-found"
+    return "exploration-without-edit"
 
 
 def _rows(path):

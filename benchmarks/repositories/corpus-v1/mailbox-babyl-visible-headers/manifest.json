@@ -1,0 +1,59 @@
+{
+  "capabilities": [
+    "localization",
+    "serialization"
+  ],
+  "category": "state-management",
+  "checker": "historical-tests-v1",
+  "difficulty": "small",
+  "difficulty_metrics": {
+    "changed_source_lines": 1,
+    "source_hunks": 1,
+    "workspace_source_files": 1
+  },
+  "editable": [
+    "src/mailbox.py"
+  ],
+  "hidden": {
+    "expected.json": "f80fb6a33d634e905cbd78511a5a35e8329ca6f6b8e128d2f5fbdd029356c578",
+    "reference.patch": "d68ecc7f89c112e87d05097de7734e5e25b04b09584fa5b1d2bd1b2d0c58d576",
+    "test_mailbox.py": "486efc818a1e0a341d5073f03599835e09375e0156e494d282de618838762002"
+  },
+  "hidden_tests": "test_mailbox.py",
+  "id": "mailbox-babyl-visible-headers",
+  "instructions": {
+    "note": "Recorded from the source revision; none means the repository had no agent instruction files at that commit.",
+    "repository_local": []
+  },
+  "modules": [
+    "mailbox"
+  ],
+  "provenance": {
+    "branch": "3.14",
+    "fix_commit": "5924fd4d711e7157ec409044a4ff5e98ebf81b39",
+    "fix_committed": "2026-10-23T18:38:40Z",
+    "fix_subject": "[3.14] gh-157880: Write visible headers of BabylMessage in mailbox.Babyl (GH-157881) (GH-160277)",
+    "fixed": {
+      "src/mailbox.py": "d00da9995ff7d52ad7dd141918cecd5dd4ab4d5a17236ff4e77a4cf697ec0116"
+    },
+    "issue": "gh-157880",
+    "license": "PSF-2.0 (see ../LICENSE)",
+    "source_commit": "be986a6a1cd9d33faddbb9c3c22eaef6f409930f",
+    "source_repository": "https://github.com/python/cpython",
+    "tests": {
+      "fail_to_pass": 2,
+      "pass_to_pass": 373,
+      "visible_passing": 373
+    }
+  },
+  "schema_version": 1,
+  "source_root": "src",
+  "split": "development",
+  "statement": "mailbox.Babyl never writes the visible headers of a BabylMessage\n\n# Bug report\n\n### Bug description:\n\n`Babyl._install_message()` flattens the visible headers of a `BabylMessage` into a `BytesIO` and then reads it back line by line, but never rewinds the buffer first. The first `readline()` returns `b''`, so neither the visible headers nor the blank line after them are written.\n\nReading the message back then fails with AssertionError, because `get_message()` consumes the body as visible headers and runs past the end of the message:\n\n```python\nimport mailbox\nmbox = mailbox.Babyl('test.babyl')\nmsg = mailbox.BabylMessage()\nmsg['Subject'] = 'Test subject'\nmsg.set_payload('Test body')\nmsg.update_visible()\nkey = mbox.add(msg)\nmbox.get(key)\n```\n\nThe message section written to `test.babyl` contains `*** EOOH ***\\nTest body\\n\\x1f` where `*** EOOH ***\\nSubject: Test subject\\n\\nTest body\\n\\x1f` was expected. `get_bytes()` fails the same way, and so does a `BabylMessage` with no visible headers at all, since the blank line is missing too. \n\n\n### CPython versions tested on:\n\nCPython main branch\n\n### Operating systems tested on:\n\nmacOS\n\n<!-- gh-linked-prs -->\n### Linked PRs\n* gh-157881\n* gh-160276\n* gh-160277\n<!-- /gh-linked-prs -->",
+  "version": 1,
+  "visible_tests": "tests/test_mailbox.py",
+  "workspace": {
+    "src/mailbox.py": "78f75c4bce87eaa904c15ed2e337fca666a5560bce912157a2b3ea8d92d1840f",
+    "tests/test_mailbox.py": "1de7ec0fde541f3272e1836e4d2d3a35c8ffcf457981a9942558a6d91bbbe4b6"
+  }
+}

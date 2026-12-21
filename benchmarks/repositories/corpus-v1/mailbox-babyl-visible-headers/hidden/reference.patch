@@ -1,0 +1,48 @@
+diff --git a/Lib/mailbox.py b/Lib/mailbox.py
+index 364af6bb..8d7c7985 100644
+--- a/Lib/mailbox.py
++++ b/Lib/mailbox.py
+@@ -1488,6 +1488,7 @@ class Babyl(_singlefileMailbox):
+                 vis_buffer = io.BytesIO()
+                 vis_generator = email.generator.BytesGenerator(vis_buffer, False, 0)
+                 vis_generator.flatten(message.get_visible())
++                vis_buffer.seek(0)
+                 while True:
+                     line = vis_buffer.readline()
+                     self._file.write(line.replace(b'\n', linesep))
+diff --git a/Lib/test/test_mailbox.py b/Lib/test/test_mailbox.py
+index 0169948e..a3350ea4 100644
+--- a/Lib/test/test_mailbox.py
++++ b/Lib/test/test_mailbox.py
+@@ -1506,6 +1506,31 @@ class TestBabyl(_TestSingleFile, unittest.TestCase):
+         self._box.remove(key1)
+         self.assertEqual(set(self._box.get_labels()), set(['blah']))
+ 
++    def test_visible_headers(self):
++        # gh-157880: visible headers are written to the file and read back
++        msg = mailbox.BabylMessage(self._template % 0)
++        msg.update_visible()
++        key = self._box.add(msg)
++        for retrieved in (self._box.get_message(key), self._box[key]):
++            self.assertEqual(retrieved['from'], 'foo')
++            self.assertEqual(retrieved.get_payload(), '0\n')
++            self.assertEqual(retrieved.get_visible().keys(), ['From'])
++            self.assertEqual(retrieved.get_visible()['from'], 'foo')
++        self.assertEqual(self._box.get_bytes(key),
++                         (self._template % 0).encode('ascii'))
++
++    def test_no_visible_headers(self):
++        # gh-157880: empty visible headers are written to the file
++        # and read back
++        msg = mailbox.BabylMessage(self._template % 0)
++        key = self._box.add(msg)
++        for retrieved in (self._box.get_message(key), self._box[key]):
++            self.assertEqual(retrieved['from'], 'foo')
++            self.assertEqual(retrieved.get_payload(), '0\n')
++            self.assertEqual(retrieved.get_visible().keys(), [])
++        self.assertEqual(self._box.get_bytes(key),
++                         (self._template % 0).encode('ascii'))
++
+ 
+ class FakeFileLikeObject:
+ 

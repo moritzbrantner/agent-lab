@@ -1,0 +1,60 @@
+{
+  "capabilities": [
+    "localization",
+    "metaprogramming",
+    "multi-hunk-edit"
+  ],
+  "category": "state-management",
+  "checker": "historical-tests-v1",
+  "difficulty": "medium",
+  "difficulty_metrics": {
+    "changed_source_lines": 12,
+    "source_hunks": 3,
+    "workspace_source_files": 1
+  },
+  "editable": [
+    "src/dataclasses.py"
+  ],
+  "hidden": {
+    "__init__.py": "c9263202bc560b67691386ecac9bd0477555c67f34c8b047ee8dd295c8a4bde6",
+    "expected.json": "09e5059ae9cb9fc4abbe5802f2b8eca8344a0486c10de3ebba20a5c0b9960e1f",
+    "reference.patch": "a863e6603d65b88b763b80ac7b7cb7abe71f61e774a834fa7309714886312de0"
+  },
+  "hidden_tests": "__init__.py",
+  "id": "dataclasses-frozen-closure-cells",
+  "instructions": {
+    "note": "Recorded from the source revision; none means the repository had no agent instruction files at that commit.",
+    "repository_local": []
+  },
+  "modules": [
+    "dataclasses"
+  ],
+  "provenance": {
+    "branch": "3.14",
+    "fix_commit": "942d3024b399425c53d60c86f456a274522ac58f",
+    "fix_committed": "2026-04-12T21:45:43Z",
+    "fix_subject": "[3.14] gh-105936: Properly update closure cells for `__setattr__` and `__delattr__` in frozen dataclasses with slots (GH-144021) (#148469)",
+    "fixed": {
+      "src/dataclasses.py": "3051c9a9779df4649fb4f241043771d26805ef06081f950d11773e202c340420"
+    },
+    "issue": "gh-105936",
+    "license": "PSF-2.0 (see ../LICENSE)",
+    "source_commit": "7ecd85c03219650c30d91d48e5a4a7fcb040148b",
+    "source_repository": "https://github.com/python/cpython",
+    "tests": {
+      "fail_to_pass": 3,
+      "pass_to_pass": 269,
+      "visible_passing": 272
+    }
+  },
+  "schema_version": 1,
+  "source_root": "src",
+  "split": "held-out",
+  "statement": "dataclasses: frozen dataclasses with slots' `__setattr__` and `__delattr__` does not work.\n\n# Bug report\n\nThe check in frozen dataclasses' `__setattr__` and `__delattr__` does not work when `slots=True`:\n\n```\n@dataclass(frozen=True, slots=True)\nclass C:\n    i: int\n\nC(10).j = 5\n```\ncrashes with\n```\nTraceback (most recent call last):\n  File \"<stdin>\", line 1, in <module>\n  File \"<string>\", line 5, in __setattr__\nTypeError: super(type, obj): obj must be an instance or subtype of type\n```\ninstead of raising a FrozenInstanceError.\n\nLikewise,\n\n```\n@dataclass(frozen=True, slots=True)\nclass C:\n    i: int\n\nclass D(C):\n    pass\n\nD(10).j = 5\n```\n\ncrashes with the same error instead of working.\n\n\n<!-- gh-linked-prs -->\n### Linked PRs\n* gh-105937\n* gh-144021\n* gh-148469\n* gh-148476\n<!-- /gh-linked-prs -->",
+  "version": 1,
+  "visible_tests": "tests/__init__.py",
+  "workspace": {
+    "src/dataclasses.py": "cd1435e8cd7b7fd8b0128e05c2583445ea3f76fb437b065d22cb7587206afca8",
+    "tests/__init__.py": "be2eef64cdcd79d2e77cfad8779dcadc15cc40f64c8c4c68970d40be07bd49ad"
+  }
+}

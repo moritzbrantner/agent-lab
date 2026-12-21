@@ -1,0 +1,59 @@
+{
+  "capabilities": [
+    "localization",
+    "object-copying"
+  ],
+  "category": "state-management",
+  "checker": "historical-tests-v1",
+  "difficulty": "small",
+  "difficulty_metrics": {
+    "changed_source_lines": 1,
+    "source_hunks": 1,
+    "workspace_source_files": 1
+  },
+  "editable": [
+    "src/hmac.py"
+  ],
+  "hidden": {
+    "expected.json": "69acd5dc1b58421c83c66b14244827b173f1f2c47b09d480c2a1b65bf73012b4",
+    "reference.patch": "6795674682caca836d8e57a0436de82ae0d5087b81cbd213e8600edd7c12cc5e",
+    "test_hmac.py": "fd6d74d3157da194e97a645bccc613bc3204856179e5b614b43930242821069f"
+  },
+  "hidden_tests": "test_hmac.py",
+  "id": "hmac-copy-attributes",
+  "instructions": {
+    "note": "Recorded from the source revision; none means the repository had no agent instruction files at that commit.",
+    "repository_local": []
+  },
+  "modules": [
+    "hmac"
+  ],
+  "provenance": {
+    "branch": "3.14",
+    "fix_commit": "77ad3d59c2c920dd3c0408139cb9be9cab430ce3",
+    "fix_committed": "2025-12-14T09:27:03Z",
+    "fix_subject": "[3.14] gh-142451: correctly copy HMAC attributes in `HMAC.copy()` (GH-142510) (#142698)",
+    "fixed": {
+      "src/hmac.py": "10e8952ae06300f63a1a8f4898f7f828e8e5ad17bf29240d4e2d106418f0226b"
+    },
+    "issue": "gh-142451",
+    "license": "PSF-2.0 (see ../LICENSE)",
+    "source_commit": "aef4552d046ab5d0fdb9abbfd50132778437f4cd",
+    "source_repository": "https://github.com/python/cpython",
+    "tests": {
+      "fail_to_pass": 1,
+      "pass_to_pass": 141,
+      "visible_passing": 139
+    }
+  },
+  "schema_version": 1,
+  "source_root": "src",
+  "split": "development",
+  "statement": "HMAC.copy() does not correctly copy its attributes\n\n# Crash report\n\n### What happened?\n\n```python\nimport hmac\nimport hashlib\n\nh = hmac.HMAC(b'key', digestmod=hashlib.sha256)\nh_copy = h.copy()\nprint(h_copy.name)\n```\n\n```\npython: ../Modules/_hashopenssl.c:610: const char *get_asn1_utf8name_by_nid(int): Assertion `ERR_peek_last_error() != 0' failed\n```\n\n\n### CPython versions tested on:\n\nCPython main branch\n\n### Operating systems tested on:\n\nLinux\n\n### Output from running 'python -VV' on the command line:\n\n_No response_\n\n<!-- gh-linked-prs -->\n### Linked PRs\n* gh-142510\n* gh-142698\n* gh-142701\n<!-- /gh-linked-prs -->",
+  "version": 1,
+  "visible_tests": "tests/test_hmac.py",
+  "workspace": {
+    "src/hmac.py": "97e45ff94358a40a34f95adb434bd0316d20248bcff1d92f6059c39cb3facccc",
+    "tests/test_hmac.py": "92d2eb3acbbc523f049ec7e19c5422f4ca90a8c473a130fe15f5b7de407fcb26"
+  }
+}

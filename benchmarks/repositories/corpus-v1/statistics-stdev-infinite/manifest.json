@@ -1,0 +1,60 @@
+{
+  "capabilities": [
+    "localization",
+    "multi-hunk-edit",
+    "numeric-reasoning"
+  ],
+  "category": "error-handling",
+  "checker": "historical-tests-v1",
+  "difficulty": "medium",
+  "difficulty_metrics": {
+    "changed_source_lines": 18,
+    "source_hunks": 2,
+    "workspace_source_files": 1
+  },
+  "editable": [
+    "src/statistics.py"
+  ],
+  "hidden": {
+    "expected.json": "098188947331af8803b9b19e702ce3d5c999b447f6205e661d172a67b6d1ff8b",
+    "reference.patch": "310f3a280cc9ab6142823833df9cca0fa3954467eb6ae10f42f6bdea24a96d66",
+    "test_statistics.py": "eec5d49555a8576af58ede00ffe5b2a79f679fb75c93ed893c96a0565caefc65"
+  },
+  "hidden_tests": "test_statistics.py",
+  "id": "statistics-stdev-infinite",
+  "instructions": {
+    "note": "Recorded from the source revision; none means the repository had no agent instruction files at that commit.",
+    "repository_local": []
+  },
+  "modules": [
+    "statistics"
+  ],
+  "provenance": {
+    "branch": "3.14",
+    "fix_commit": "8a67e3c2b0fb1c15fee1c7b0fe7e73b80b5467f8",
+    "fix_committed": "2025-11-14T18:58:40-08:00",
+    "fix_subject": "[3.14] gh-140938: Raise ValueError for infinite inputs to stdev/pstdev (GH-141531) (#141575)",
+    "fixed": {
+      "src/statistics.py": "b7558385a2005432c0ae74a222866316bf4f9c3ed448555659e7014b1077173a"
+    },
+    "issue": "gh-140938",
+    "license": "PSF-2.0 (see ../LICENSE)",
+    "source_commit": "17e7aad5e34965cbadd45f41f5d48cfd2aca1adb",
+    "source_repository": "https://github.com/python/cpython",
+    "tests": {
+      "fail_to_pass": 1,
+      "pass_to_pass": 399,
+      "visible_passing": 399
+    }
+  },
+  "schema_version": 1,
+  "source_root": "src",
+  "split": "development",
+  "statement": "`statistics.stdev()` raises `AttributeError` when data contains infinity\n\n# Bug report\n\n### Bug description:\n\n`statistics.stdev()` crashes when processing data containing `inf`, while `statistics.variance()` handles the same input correctly. This violates the invariant `stdev = sqrt(variance)`.\n\n```python\nimport statistics\n\ndata = [1.0, 2.0, float('inf'), 4.0, 5.0]\n\n# Works fine\nprint(statistics.variance(data))  # Returns: inf\n\n# Crashes\nstatistics.stdev(data) # AttributeError: 'float' object has no attribute 'numerator'\n```\n\n```\ninf\nTraceback (most recent call last):\n  File \"/data/src/test.py\", line 9, in <module>\n    statistics.stdev(data) # AttributeError: 'float' object has no attribute 'numerator'\n    ^^^^^^^^^^^^^^^^^^^^^^\n  File \"/home/py312/lib/python3.12/statistics.py\", line 974, in stdev\n    return _float_sqrt_of_frac(mss.numerator, mss.denominator)\n                               ^^^^^^^^^^^^^\nAttributeError: 'float' object has no attribute 'numerator'\n```\n\nExpected: `stdev(data)` should return `inf` (since `sqrt(variance) = sqrt(inf) = inf`)\n\n\n\n### CPython versions tested on:\n\n3.12\n\n### Operating systems tested on:\n\nLinux\n\n<!-- gh-linked-prs -->\n### Linked PRs\n* gh-141531\n* gh-141575\n* gh-141584\n<!-- /gh-linked-prs -->",
+  "version": 1,
+  "visible_tests": "tests/test_statistics.py",
+  "workspace": {
+    "src/statistics.py": "3023ec949802c2e880a000775bfd1a6b70c21b5423881118141e3ec69d8e3336",
+    "tests/test_statistics.py": "b0ef9aebda493c7e15218ea3ab9d5c959bf246e1519e90b246249407c23dac71"
+  }
+}

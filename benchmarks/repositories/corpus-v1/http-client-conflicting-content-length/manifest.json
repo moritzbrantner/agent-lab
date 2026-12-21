@@ -1,0 +1,64 @@
+{
+  "capabilities": [
+    "localization",
+    "package-navigation",
+    "protocol-knowledge"
+  ],
+  "category": "integration",
+  "checker": "historical-tests-v1",
+  "difficulty": "medium",
+  "difficulty_metrics": {
+    "changed_source_lines": 22,
+    "source_hunks": 1,
+    "workspace_source_files": 5
+  },
+  "editable": [
+    "src/http/client.py"
+  ],
+  "hidden": {
+    "expected.json": "d4b6254a49b21757b97ae8e48b7fc4291b1c157548369d7e677dfb055c9decec",
+    "reference.patch": "716b5ebd8ac59abbcdbe65236e5cded36a31cdf9ccf1067e8dc0165d56fb50d1",
+    "test_httplib.py": "39e80c28610c5b68512747f558c5408b35073ea89bd56c685c0662f148691fac"
+  },
+  "hidden_tests": "test_httplib.py",
+  "id": "http-client-conflicting-content-length",
+  "instructions": {
+    "note": "Recorded from the source revision; none means the repository had no agent instruction files at that commit.",
+    "repository_local": []
+  },
+  "modules": [
+    "http.client"
+  ],
+  "provenance": {
+    "branch": "3.14",
+    "fix_commit": "03cc8bb1ea4d62d069124cebba437e2c7145021c",
+    "fix_committed": "2026-12-15T15:23:32+01:00",
+    "fix_subject": "[3.14] gh-163335: Fail parsing an HTTP response with conflicting Content-Lengths (GH-163346) (GH-163469)",
+    "fixed": {
+      "src/http/client.py": "3b84db73b3554288c19dde9d73df2fb92803e68af6b4357e99c70ed4097aa44a"
+    },
+    "issue": "gh-163335",
+    "license": "PSF-2.0 (see ../LICENSE)",
+    "source_commit": "c5cfee09c92b3dd2f050e90d6abc99dc333bf234",
+    "source_repository": "https://github.com/python/cpython",
+    "tests": {
+      "fail_to_pass": 1,
+      "pass_to_pass": 138,
+      "visible_passing": 137
+    }
+  },
+  "schema_version": 1,
+  "source_root": "src",
+  "split": "development",
+  "statement": "http.client handles responses with conflicting Content-Lengths, enabling response splitting\n\n@aoto-tech reported that when an HTTP server response includes multiple `Content-Length` headers, `http.client` arbitrarily chooses one to accept. This can enable response splitting attacks if the client is behind a proxy or similar.\n\nThis is CVE-2026-147483.\n\n<!-- gh-linked-prs -->\n### Linked PRs\n* gh-163346\n* gh-163468\n* gh-163469\n* gh-163470\n* gh-163471\n* gh-163473\n<!-- /gh-linked-prs -->",
+  "version": 1,
+  "visible_tests": "tests/test_httplib.py",
+  "workspace": {
+    "src/http/__init__.py": "ff5f3d443b9174909975e1c9c67573cf2ffd5fbff9fc2e28529c0601cd17ed9b",
+    "src/http/client.py": "922e97c46c5aa11c8e740b04fa6067a70387e990515f2eede82f9ba4463b8efd",
+    "src/http/cookiejar.py": "2b82ea24d49f29f750228e29e8f7f1658305da3c50c4cc77b0a3398255be93de",
+    "src/http/cookies.py": "002e797f1a07e7ff0f811364815c63ea227acf33ccb7f77f8d0f146b3edc62ad",
+    "src/http/server.py": "ace1320105a1f21b09b4c50179af8d4cdbda95cd4f82cb5f4527de4cd5ab8551",
+    "tests/test_httplib.py": "9429864a237e1f2792cd4e5325f9eaaefed2cb036ea24f376ed6a93863c8f249"
+  }
+}

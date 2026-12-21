@@ -1,0 +1,64 @@
+{
+  "capabilities": [
+    "javascript-interop",
+    "localization",
+    "package-navigation"
+  ],
+  "category": "integration",
+  "checker": "historical-tests-v1",
+  "difficulty": "small",
+  "difficulty_metrics": {
+    "changed_source_lines": 6,
+    "source_hunks": 1,
+    "workspace_source_files": 5
+  },
+  "editable": [
+    "src/http/cookies.py"
+  ],
+  "hidden": {
+    "expected.json": "c8c2a07d42824e874e91c14898471f8897373d54d3720d6e3889c63cf792a1c7",
+    "reference.patch": "f548f2b889dcaa07e3c06b5d1469120b3fb75a4b35d49beced92194e4cb375ad",
+    "test_http_cookies.py": "cf5479c58811a88f9c416249d0f31b2ea95428c0a566b9be10a246dbd32d2fa1"
+  },
+  "hidden_tests": "test_http_cookies.py",
+  "id": "http-cookies-js-output-utf8",
+  "instructions": {
+    "note": "Recorded from the source revision; none means the repository had no agent instruction files at that commit.",
+    "repository_local": []
+  },
+  "modules": [
+    "http.cookies"
+  ],
+  "provenance": {
+    "branch": "3.14",
+    "fix_commit": "4f17f6e04534d93fbd23862f9f290d3a281ab30b",
+    "fix_committed": "2026-06-05T09:50:14+01:00",
+    "fix_subject": "[3.14] gh-149144: Use decodeURIComponent() for UTF-8 support in js_output() (GH-149157)",
+    "fixed": {
+      "src/http/cookies.py": "d1165ad2e38352b3ca654ef5cc3dbb01233d590f1bed7fc7d1d7c1451a5a11ab"
+    },
+    "issue": "gh-149144",
+    "license": "PSF-2.0 (see ../LICENSE)",
+    "source_commit": "a82a4d4559ea82e5dd411f989839e59a5a1d357b",
+    "source_repository": "https://github.com/python/cpython",
+    "tests": {
+      "fail_to_pass": 3,
+      "pass_to_pass": 30,
+      "visible_passing": 30
+    }
+  },
+  "schema_version": 1,
+  "source_root": "src",
+  "split": "development",
+  "statement": "CVE-2026-6019 fix does not handle non-ascii chars correctly\n\n# Bug report\n\n### Bug description:\n\nhttps://github.com/python/cpython/commit/76b3923d688c0efc580658476c5f525ec8735104\n\nfound by AI/Dirk Mueller at SUSE\n\n### 4. Regression in `http.cookies`\nThe fix for XSS in `http.cookies.BaseCookie.js_output` uses `atob()`\nin JavaScript to decode a UTF-8 encoded Base64 string. Since `atob()`\nreturns a binary string (interpreting bytes as Latin-1), this will\ncorrupt any cookies containing non-ASCII UTF-8 characters, as the browser\nwill not correctly decode the multi-byte sequences.\n\n\nI think this is a valid finding. Basically the base64 conversion part does not correctly convert utf-8 then into latin1.\n\n### CPython versions tested on:\n\n3.12\n\n### Operating systems tested on:\n\nLinux\n\n<!-- gh-linked-prs -->\n### Linked PRs\n* gh-149157\n* gh-149846\n* gh-149849\n* gh-150949\n<!-- /gh-linked-prs -->",
+  "version": 1,
+  "visible_tests": "tests/test_http_cookies.py",
+  "workspace": {
+    "src/http/__init__.py": "ff5f3d443b9174909975e1c9c67573cf2ffd5fbff9fc2e28529c0601cd17ed9b",
+    "src/http/client.py": "3fb2bf964bf8553a404bffdc47d2483832fb402128021bab650c452fc5b41bbb",
+    "src/http/cookiejar.py": "33cdcee4ec52171e50cd079da77923d1d0f6e523cefa39f296a8e1ec1b1acb64",
+    "src/http/cookies.py": "de6371a97a8c474a7155bc7227fd6678e2dcec667ea59d0d419c8d68ac6de7b3",
+    "src/http/server.py": "b917e19d333ae8aa1995063c9bddf5a15391f8f7caf32e41a22067824d643429",
+    "tests/test_http_cookies.py": "ad11f5a4195c1e799fcc43baa83b055f12d0f5b3289fb6f292251c7d6e906f47"
+  }
+}

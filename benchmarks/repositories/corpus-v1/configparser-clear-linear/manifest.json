@@ -1,0 +1,60 @@
+{
+  "capabilities": [
+    "complexity",
+    "localization",
+    "multi-hunk-edit"
+  ],
+  "category": "performance-correctness",
+  "checker": "historical-tests-v1",
+  "difficulty": "large",
+  "difficulty_metrics": {
+    "changed_source_lines": 43,
+    "source_hunks": 2,
+    "workspace_source_files": 1
+  },
+  "editable": [
+    "src/configparser.py"
+  ],
+  "hidden": {
+    "expected.json": "335e82a3acc8226afb35e23404ecfb5a785aacc6531cb75490dd54085adcc219",
+    "reference.patch": "d0550b2d789982d19ba612440646bfe5ec185fa4f4021b6cdf65022d41558378",
+    "test_configparser.py": "ea3436e644f43198ddcc0b907ed1af9e4381b0795a69f4987db51af2220081bc"
+  },
+  "hidden_tests": "test_configparser.py",
+  "id": "configparser-clear-linear",
+  "instructions": {
+    "note": "Recorded from the source revision; none means the repository had no agent instruction files at that commit.",
+    "repository_local": []
+  },
+  "modules": [
+    "configparser"
+  ],
+  "provenance": {
+    "branch": "3.14",
+    "fix_commit": "78b7068852b42b10e20457174b8da42742488a3b",
+    "fix_committed": "2026-11-01T20:56:51Z",
+    "fix_subject": "[3.14] gh-161108: Make configparser clear() linear time (GH-161109) (#161133)",
+    "fixed": {
+      "src/configparser.py": "833ab776ea575dc42f3a2278844eb440cf07c8999a66bf140f5a473f0954d95c"
+    },
+    "issue": "gh-161108",
+    "license": "PSF-2.0 (see ../LICENSE)",
+    "source_commit": "4e2718e2e8c3a05d93c56f9c1de7e1431d7a8ef3",
+    "source_repository": "https://github.com/python/cpython",
+    "tests": {
+      "fail_to_pass": 5,
+      "pass_to_pass": 366,
+      "visible_passing": 339
+    }
+  },
+  "schema_version": 1,
+  "source_root": "src",
+  "split": "development",
+  "statement": "`configparser` `clear()` on a section or parser takes quadratic time\n\n# Bug report\n\n### Bug description:\n\n`SectionProxy` and `RawConfigParser` inherit `clear()` from `MutableMapping`, which calls `popitem()` once per entry. Each `popitem()` call copies all remaining keys (`SectionProxy.__iter__()` builds the merged option list, `RawConfigParser.popitem()` calls `sections()`), so clearing a section or the parser takes quadratic time.\n\n```python\nimport configparser, time\ncp = configparser.RawConfigParser()\ncp.read_string(\"[s]\\n\" + \"\".join(f\"k{i} = v\\n\" for i in range(20000)))\nt = time.perf_counter(); cp[\"s\"].clear(); print(time.perf_counter() - t)\n```\n\nThis takes several seconds for 20000 options and four times as long with twice as many; `parser.clear()` with many sections behaves the same way. `parser.clear()` dates from gh-61024.\n\n### CPython versions tested on:\n\nCPython main branch\n\n### Operating systems tested on:\n\nLinux\n\n\n<!-- gh-linked-prs -->\n### Linked PRs\n* gh-161109\n* gh-161133\n* gh-161134\n<!-- /gh-linked-prs -->",
+  "version": 1,
+  "visible_tests": "tests/test_configparser.py",
+  "workspace": {
+    "src/configparser.py": "503e39c7a2f2e7594791d2908fbeb2ee2546d05f97b675ab666c836714ce9215",
+    "tests/test_configparser.py": "fc6b4adfe23ab892b8f440d4dca9c6592b4394f4b21a46d094801ee171d20148"
+  }
+}

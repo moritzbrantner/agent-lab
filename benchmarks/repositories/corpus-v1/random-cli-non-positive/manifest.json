@@ -1,0 +1,60 @@
+{
+  "capabilities": [
+    "cli-behaviour",
+    "localization",
+    "multi-hunk-edit"
+  ],
+  "category": "api-contract",
+  "checker": "historical-tests-v1",
+  "difficulty": "medium",
+  "difficulty_metrics": {
+    "changed_source_lines": 20,
+    "source_hunks": 2,
+    "workspace_source_files": 1
+  },
+  "editable": [
+    "src/random.py"
+  ],
+  "hidden": {
+    "expected.json": "c99f29376c097df3f69378efcc11aba8d8c5ae2ca41b3567e1fb0acdd21d7e47",
+    "reference.patch": "bb080828a1be9ee196508ac7b4cd71d3d48db2a777cb808e9deb06e6e31c2f91",
+    "test_random.py": "5b45c82026ee6641569d5986ff799dc0e6a82875483da1851390192bb2291333"
+  },
+  "hidden_tests": "test_random.py",
+  "id": "random-cli-non-positive",
+  "instructions": {
+    "note": "Recorded from the source revision; none means the repository had no agent instruction files at that commit.",
+    "repository_local": []
+  },
+  "modules": [
+    "random"
+  ],
+  "provenance": {
+    "branch": "3.14",
+    "fix_commit": "65dfc1670a48efb0dd0023fef0f1f8fad485c6fd",
+    "fix_committed": "2026-11-13T17:00:43Z",
+    "fix_subject": "[3.14] gh-161452: Fix `python -m random` with a non-positive integer input (GH-161453) (#161942)",
+    "fixed": {
+      "src/random.py": "a39591988387f5128c211d5d552a78e55ec35cb5bf9c140be7b9841e5bc3575d"
+    },
+    "issue": "gh-161452",
+    "license": "PSF-2.0 (see ../LICENSE)",
+    "source_commit": "42dab55bcbc225f7dd5e5182de35d0543c1c28a0",
+    "source_repository": "https://github.com/python/cpython",
+    "tests": {
+      "fail_to_pass": 1,
+      "pass_to_pass": 112,
+      "visible_passing": 111
+    }
+  },
+  "schema_version": 1,
+  "source_root": "src",
+  "split": "development",
+  "statement": "`python -m random N` prints a float for an integer N <= 0\n\n### Bug report\n\n### Bug description:\n\nThe command-line interface of `random` documents that, when no option is given, an integer input is handled \"same as `--integer`\". For an integer that is zero or negative, it prints a random float instead:\n\n```shell\n$ python -m random -i 0\nTraceback (most recent call last):\n  ...\nValueError: empty range in randint(1, 0)\n$ python -m random 0\n0.0\n$ python -m random -5\n-2.8133945085995364\n```\n\n`main()` calls `randint()` inside the same `try` block that converts the input with `int()`:\n\n```python\ntry:\n    # Is it an integer?\n    val = int(val)\n    return randint(1, val)\nexcept ValueError:\n    try:\n        # Is it a float?\n        val = float(val)\n        return uniform(0, val)\n```\n\nso the `ValueError` that `randint()` raises for an empty range is taken to mean that the input is not an integer, and the input is then handled as a float. Keeping only the `int()` call inside the `try` block makes `python -m random N` behave like `python -m random --integer N` for every integer.\n\n### CPython versions tested on:\n\n3.14, 3.15, CPython main branch\n\n### Operating systems tested on:\n\nLinux\n\n\n<!-- gh-linked-prs -->\n### Linked PRs\n* gh-161453\n* gh-161942\n* gh-161943\n<!-- /gh-linked-prs -->",
+  "version": 1,
+  "visible_tests": "tests/test_random.py",
+  "workspace": {
+    "src/random.py": "cf8e72f887d838e273c274b79758b2bf8630a0927112b8876fa3a9e4b9b1756b",
+    "tests/test_random.py": "e469d2bcfc9b25c8cc46ae4d4f548d7e493a289f5b830b892064161e70639f1a"
+  }
+}

@@ -1,0 +1,54 @@
+diff --git a/Lib/_weakrefset.py b/Lib/_weakrefset.py
+index d1c7fcae..d6e31a18 100644
+--- a/Lib/_weakrefset.py
++++ b/Lib/_weakrefset.py
+@@ -42,6 +42,12 @@ class WeakSet:
+     def __reduce__(self):
+         return self.__class__, (list(self),), self.__getstate__()
+ 
++    def __copy__(self):
++        raise TypeError(f"cannot copy {type(self).__name__!r} object")
++
++    def __deepcopy__(self, memo):
++        raise TypeError(f"cannot copy {type(self).__name__!r} object")
++
+     def add(self, item):
+         self.data.add(ref(item, self._remove))
+ 
+diff --git a/Lib/test/test_weakset.py b/Lib/test/test_weakset.py
+index c1e4f9c8..b26c0234 100644
+--- a/Lib/test/test_weakset.py
++++ b/Lib/test/test_weakset.py
+@@ -457,26 +457,14 @@ class TestWeakSet(unittest.TestCase):
+     def test_copying(self):
+         for cls in WeakSet, WeakSetWithSlots:
+             s = cls(self.items)
+-            s.x = ['x']
+-            s.z = ['z']
+-
+-            dup = copy.copy(s)
+-            self.assertIsInstance(dup, cls)
+-            self.assertEqual(dup, s)
+-            self.assertIsNot(dup, s)
+-            self.assertIs(dup.x, s.x)
+-            self.assertIs(dup.z, s.z)
+-            self.assertNotHasAttr(dup, 'y')
+-
+-            dup = copy.deepcopy(s)
++            with self.assertRaises(TypeError):
++                copy.copy(s)
++            with self.assertRaises(TypeError):
++                copy.deepcopy(s)
++            dup = s.copy()
+             self.assertIsInstance(dup, cls)
+             self.assertEqual(dup, s)
+-            self.assertIsNot(dup, s)
+-            self.assertEqual(dup.x, s.x)
+-            self.assertIsNot(dup.x, s.x)
+-            self.assertEqual(dup.z, s.z)
+-            self.assertIsNot(dup.z, s.z)
+-            self.assertNotHasAttr(dup, 'y')
++            self.assertIsNot(dup.data, s.data)
+ 
+ 
+ if __name__ == "__main__":

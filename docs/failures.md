@@ -71,3 +71,16 @@ reference strategy, which is unchanged. Instruction-protocol and tool-result-int
 are the most frequent classes, but no check detects them at runtime without the
 reference answer. They need a new check, such as a declared answer form or a
 comparison of the final answer with retained tool results.
+
+## Repository runs the runtime ends
+
+Corpus runs ([corpus](corpus.md)) can end before completion. A tool can reject its
+arguments (`rejected-tool-arguments`; in the one-shot strategy this ends the run),
+or the step/tool budget can run out. When the budget runs out, the signature
+depends on what the edits did:
+
+- `edit-target-not-found`: every `replace_text` missed its target;
+- `exploration-without-edit`: no edit was attempted;
+- `budget-exhausted-after-edit`: an edit was applied but no check passed.
+
+The registered tools are read from the run's own trace, not a fixed list.

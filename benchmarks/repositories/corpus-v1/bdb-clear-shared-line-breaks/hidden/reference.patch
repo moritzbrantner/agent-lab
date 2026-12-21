@@ -1,0 +1,35 @@
+diff --git a/Lib/bdb.py b/Lib/bdb.py
+index 79da4bab..7af9481a 100644
+--- a/Lib/bdb.py
++++ b/Lib/bdb.py
+@@ -756,7 +756,7 @@ class Bdb:
+             return 'There are no breakpoints in %s' % filename
+         for line in self.breaks[filename]:
+             blist = Breakpoint.bplist[filename, line]
+-            for bp in blist:
++            for bp in blist[:]:
+                 bp.deleteMe()
+         del self.breaks[filename]
+         return None
+diff --git a/Lib/test/test_bdb.py b/Lib/test/test_bdb.py
+index f15dae13..6a1df6e0 100644
+--- a/Lib/test/test_bdb.py
++++ b/Lib/test/test_bdb.py
+@@ -965,6 +965,17 @@ class BreakpointTestCase(BaseTestCase):
+             with TracerRun(self) as tracer:
+                 tracer.runcall(tfunc_import)
+ 
++    def test_clear_all_file_breaks_same_line(self):
++        reset_Breakpoint()
++        self.addCleanup(reset_Breakpoint)
++        debugger = Bdb()
++        for _ in range(3):
++            self.assertIsNone(debugger.set_break(__file__, 1))
++        self.assertIsNone(debugger.clear_all_file_breaks(__file__))
++        self.assertEqual(debugger.get_all_breaks(), {})
++        self.assertEqual(_bdb.Breakpoint.bplist, {})
++        self.assertTrue(all(bp is None for bp in _bdb.Breakpoint.bpbynumber))
++
+     def test_clear_at_no_bp(self):
+         self.expect_set = [
+             ('line', 2, 'tfunc_import'), ('clear', (__file__, 1))

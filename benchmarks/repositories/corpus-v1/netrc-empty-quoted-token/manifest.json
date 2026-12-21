@@ -1,0 +1,60 @@
+{
+  "capabilities": [
+    "localization",
+    "multi-hunk-edit",
+    "tokenizing"
+  ],
+  "category": "error-handling",
+  "checker": "historical-tests-v1",
+  "difficulty": "medium",
+  "difficulty_metrics": {
+    "changed_source_lines": 17,
+    "source_hunks": 3,
+    "workspace_source_files": 1
+  },
+  "editable": [
+    "src/netrc.py"
+  ],
+  "hidden": {
+    "expected.json": "7061251f7092612b20c1df0a17b947392e7c77c38f2d5ce1cb7812cb5b23214d",
+    "reference.patch": "6de1cf752f376b24a0bfb92a078f556dde4fe5c5c781549fd284049350055579",
+    "test_netrc.py": "74afdec5d7a86e8d17aae969a8d3682f4193a894623805b1072d171da68864e4"
+  },
+  "hidden_tests": "test_netrc.py",
+  "id": "netrc-empty-quoted-token",
+  "instructions": {
+    "note": "Recorded from the source revision; none means the repository had no agent instruction files at that commit.",
+    "repository_local": []
+  },
+  "modules": [
+    "netrc"
+  ],
+  "provenance": {
+    "branch": "3.14",
+    "fix_commit": "a2d0545f36c77f30ae0e3cafa605b35586ea29f0",
+    "fix_committed": "2026-08-30T10:42:49+03:00",
+    "fix_subject": "[3.14] gh-155468: Distinguish empty quoted tokens from EOF in netrc(GH-155471) (GH-156469)",
+    "fixed": {
+      "src/netrc.py": "85bee1a174aa02a2d54214972e0e43e42535ca38787c4a34ef6df42f74b07c0f"
+    },
+    "issue": "gh-155468",
+    "license": "PSF-2.0 (see ../LICENSE)",
+    "source_commit": "b388c61be4b88a4be08fe4de737966e9a8d89ac9",
+    "source_repository": "https://github.com/python/cpython",
+    "tests": {
+      "fail_to_pass": 1,
+      "pass_to_pass": 22,
+      "visible_passing": 22
+    }
+  },
+  "schema_version": 1,
+  "source_root": "src",
+  "split": "held-out",
+  "statement": "netrc treats empty quoted tokens as end-of-file\n\n### Bug description\n\n`netrc` does not distinguish an empty quoted token (`\"\"`) from end-of-file. When an empty token appears where a top-level or follower token is expected, parsing stops successfully and silently ignores the remaining content. It should raise `netrc.NetrcParseError` instead.\n\n### Reproduction code\n\n```python\nimport netrc\nimport tempfile\nfrom pathlib import Path\n\nwith tempfile.TemporaryDirectory() as directory:\n    path = Path(directory) / \"test.netrc\"\n    path.write_text(\n        '\"\" invalid\\n'\n        'machine example.com login alice password secret\\n',\n        encoding=\"utf-8\",\n    )\n\n    parsed = netrc.netrc(path)\n    print(parsed.hosts)  \n```\n\n\n### CPython versions tested on:\n\nCPython main branch\n\n### Operating systems tested on:\n\n_No response_\n\n<!-- gh-linked-prs -->\n### Linked PRs\n* gh-155471\n* gh-156464\n* gh-156468\n* gh-156469\n<!-- /gh-linked-prs -->",
+  "version": 1,
+  "visible_tests": "tests/test_netrc.py",
+  "workspace": {
+    "src/netrc.py": "3ddc67d7599759d745525af7e00ef1bf2d6bb958129698169b7548f17b81cbe8",
+    "tests/test_netrc.py": "43982da3abb25bb0bc981196c9c2da5bb6c2fce63719be3bb8804224e9355c65"
+  }
+}

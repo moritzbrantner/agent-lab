@@ -1,0 +1,63 @@
+{
+  "capabilities": [
+    "localization",
+    "multi-hunk-edit",
+    "package-navigation",
+    "parsing"
+  ],
+  "category": "integration",
+  "checker": "historical-tests-v1",
+  "difficulty": "medium",
+  "difficulty_metrics": {
+    "changed_source_lines": 20,
+    "source_hunks": 4,
+    "workspace_source_files": 3
+  },
+  "editable": [
+    "src/html/parser.py"
+  ],
+  "hidden": {
+    "expected.json": "51b7c8eb0ac841048c95068ba58667f1d8c95c3683ce0e5ffdbd672cabe9658a",
+    "reference.patch": "f6e41dc1f76a052664227d1f5ab2ec1fb092cd87751afc110cd82be28dcda61b",
+    "test_htmlparser.py": "fc657c210be8b8e90a55f8e9c2cbf3d163f4e6c9ea4c8d9328786f2623381bd7"
+  },
+  "hidden_tests": "test_htmlparser.py",
+  "id": "html-parser-attribute-entities",
+  "instructions": {
+    "note": "Recorded from the source revision; none means the repository had no agent instruction files at that commit.",
+    "repository_local": []
+  },
+  "modules": [
+    "html.parser"
+  ],
+  "provenance": {
+    "branch": "3.14",
+    "fix_commit": "3937c78e36648193ec0e91ca1d10b39680d7c657",
+    "fix_committed": "2025-05-09T09:43:21+03:00",
+    "fix_subject": "[3.14] gh-69426: HTMLParser: only unescape properly terminated character entities in attribute values (GH-95215) (GH-133704)",
+    "fixed": {
+      "src/html/parser.py": "bfc583a43e7ab196fb19c863d63c504ad6fa05f93a75cdc94c64b0d224e6a6fd"
+    },
+    "issue": "gh-69426",
+    "license": "PSF-2.0 (see ../LICENSE)",
+    "source_commit": "8e86f9c3ccbe8955ea5b28b07bb3d37197eef841",
+    "source_repository": "https://github.com/python/cpython",
+    "tests": {
+      "fail_to_pass": 1,
+      "pass_to_pass": 47,
+      "visible_passing": 46
+    }
+  },
+  "schema_version": 1,
+  "source_root": "src",
+  "split": "development",
+  "statement": "HTMLParser handle_starttag replaces entity references in attribute value even without semicolon\n\nBPO | [25239](https://bugs.python.org/issue25239)\n--- | :---\nNosy | @ezio-melotti\nFiles | <li>[parserentity.py](https://bugs.python.org/file40588/parserentity.py \"Uploaded as text/plain at 2015-09-26.16:46:38 by frogcoder\"): an example of the example described</li>\n\n<sup>*Note: these values reflect the state of the issue at the time it was migrated and might not reflect the current state.*</sup>\n\n<details><summary>Show more details</summary><p>\n\nGitHub fields:\n```python\nassignee = 'https://github.com/ezio-melotti'\nclosed_at = None\ncreated_at = <Date 2015-09-26.16:46:39.294>\nlabels = ['type-bug', 'library']\ntitle = 'HTMLParser handle_starttag replaces entity references in attribute value even without semicolon'\nupdated_at = <Date 2015-09-26.17:06:12.433>\nuser = 'https://bugs.python.org/frogcoder'\n```\n\nbugs.python.org fields:\n```python\nactivity = <Date 2015-09-26.17:06:12.433>\nactor = 'ezio.melotti'\nassignee = 'ezio.melotti'\nclosed = False\nclosed_date = None\ncloser = None\ncomponents = ['Library (Lib)']\ncreation = <Date 2015-09-26.16:46:39.294>\ncreator = 'frogcoder'\ndependencies = []\nfiles = ['40588']\nhgrepos = []\nissue_num = 25239\nkeywords = []\nmessage_count = 2.0\nmessages = ['251654', '251657']\nnosy_count = 2.0\nnosy_names = ['ezio.melotti', 'frogcoder']\npr_nums = []\npriority = 'normal'\nresolution = None\nstage = 'test needed'\nstatus = 'open'\nsuperseder = None\ntype = 'behavior'\nurl = 'https://bugs.python.org/issue25239'\nversions = ['Python 2.7', 'Python 3.4', 'Python 3.5', 'Python 3.6']\n```\n\n</p></details>\n\n\n<!-- gh-linked-prs -->\n### Linked PRs\n* gh-95215\n* gh-133586\n* gh-133704\n<!-- /gh-linked-prs -->",
+  "version": 1,
+  "visible_tests": "tests/test_htmlparser.py",
+  "workspace": {
+    "src/html/__init__.py": "923d82d821e75e8d235392c10c145ab8587927b3faf9c952bbd48081eebd8522",
+    "src/html/entities.py": "d9c65fb2828dbc1f3e399058a341d51e9375ec5bca95a8e92599c41bd5b78bde",
+    "src/html/parser.py": "ab5a0a2fce2bec75d969dbe057b490ef574f9ac57cce9e0eaaf7a220b301e838",
+    "tests/test_htmlparser.py": "4071ef735a4c1dd92f187b9a6b2717b7b8f6a5ec1ed0bba00648a415646f1dcb"
+  }
+}

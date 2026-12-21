@@ -1,0 +1,59 @@
+{
+  "capabilities": [
+    "collection-mutation",
+    "localization"
+  ],
+  "category": "localized-bug",
+  "checker": "historical-tests-v1",
+  "difficulty": "small",
+  "difficulty_metrics": {
+    "changed_source_lines": 2,
+    "source_hunks": 1,
+    "workspace_source_files": 1
+  },
+  "editable": [
+    "src/bdb.py"
+  ],
+  "hidden": {
+    "expected.json": "02f2840f9339b34e160e4a455b4497645d474ba311083768e265316272ca49b7",
+    "reference.patch": "43481031fd07741b206c3ac95c994f7d18554f561c7e9b26c4abb5c997a61d88",
+    "test_bdb.py": "daf985bfb39d376d0c96f11c6c26deb52e23f730a07789371d1f3120270dc96a"
+  },
+  "hidden_tests": "test_bdb.py",
+  "id": "bdb-clear-shared-line-breaks",
+  "instructions": {
+    "note": "Recorded from the source revision; none means the repository had no agent instruction files at that commit.",
+    "repository_local": []
+  },
+  "modules": [
+    "bdb"
+  ],
+  "provenance": {
+    "branch": "3.14",
+    "fix_commit": "7e03ae8789611c53bcb854fb313741803c0f87b9",
+    "fix_committed": "2026-10-19T23:46:42Z",
+    "fix_subject": "[3.14] gh-149015: Fix clear_all_file_breaks for breakpoints sharing a line in bdb (GH-159748) (#159802)",
+    "fixed": {
+      "src/bdb.py": "cb4de7e563317ce4ddf6daf77df782e359293a1461e5094ba20a63ef92c67264"
+    },
+    "issue": "gh-149015",
+    "license": "PSF-2.0 (see ../LICENSE)",
+    "source_commit": "992a3bfafa7c080affa49328cc0e1612a6d816e8",
+    "source_repository": "https://github.com/python/cpython",
+    "tests": {
+      "fail_to_pass": 1,
+      "pass_to_pass": 20,
+      "visible_passing": 20
+    }
+  },
+  "schema_version": 1,
+  "source_root": "src",
+  "split": "development",
+  "statement": "bdb.clear_all_file_breaks skips breakpoints when multiple breakpoints share a line\n\n### Bug report\n\n#### Bug description:\n\n`bdb.Bdb.clear_all_file_breaks(filename)` iterates over a list while mutating\nit via `Breakpoint.deleteMe()`, which removes elements from the same list.\nWhen two or more breakpoints exist at the same `(filename, lineno)`, this\nclassic iterate-and-delete pattern skips alternate elements, leaving orphan\n`Breakpoint` instances in `Breakpoint.bplist` and `Breakpoint.bpbynumber`.\n\nThe same module already uses the defensive slice-copy pattern in\n`clear_break()` (the sibling function), so this is a clear local\ninconsistency, not a contractual choice.\n\n#### Internal asymmetry (smoking gun):\n\nIn `Lib/bdb.py`:\n\n`clear_break()` \u2014 defensive copy:\n```python\nfor bp in Breakpoint.bplist[filename, lineno][:]:\n    bp.deleteMe()\n```\n\n`clear_all_file_breaks()` \u2014 no copy:\n```python\nfor line in self.breaks[filename]:\n    blist = Breakpoint.bplist[filename, line]\n    for bp in blist:        # iterating raw list\n        bp.deleteMe()        # mutates blist\n```\n\nBoth functions delete breakpoints via the same `deleteMe()` mechanism, which\nremoves from `Breakpoint.bplist[(filename, lineno)]`. The asymmetric defense\nbetween sibling functions is the strongest evidence this is an oversight\nrather than a deliberate design choice.\n\n#### Reproducer:\n\n```python\nimport bdb\n\nclass MyDbg(bdb.Bdb): pass\n\ndbg = MyDbg()\n# Three breakpoints at the same (file, line)\ndbg.set_break(__file__, 10)\ndbg.set_break(__file__, 10)\ndbg.set_break(__file__, 10)\n\n# Snapshot before clearing\nkey = (bdb.canonic(__file__), 10)\nbefore = list(bdb.Breakpoint.bplist.get(key, []))\nprint(f\"Before: {len(before)} breakpoints in Breakpoint.bplist[{key}]\")\n\n# Clear all in this file\ndbg.clear_all_file_breaks(bdb.canonic(__file__))\n\n# Snapshot after clearing\nafter = list(bdb.Breakpoint.bplist.get(key, []))\nprint(f\"After:  {len(after)} breakpoints in Breakpoint.bplist[{key}]\")\nprint(f\"Orphans in Breakpoint.bpbynumber: \"\n[issue text truncated]",
+  "version": 1,
+  "visible_tests": "tests/test_bdb.py",
+  "workspace": {
+    "src/bdb.py": "ed54964aed0bb23931265607c3ef1e38ec09ccb681d298fd1b56e5ac1cd4223c",
+    "tests/test_bdb.py": "091ab7182dcaa5fd7e48806d653c24f4182dca0213b14c0824cc490ce7e4c00a"
+  }
+}

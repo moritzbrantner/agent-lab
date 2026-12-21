@@ -1,0 +1,69 @@
+diff --git a/Lib/test/test_robotparser.py b/Lib/test/test_robotparser.py
+index cd147703..1ec64da0 100644
+--- a/Lib/test/test_robotparser.py
++++ b/Lib/test/test_robotparser.py
+@@ -188,6 +188,8 @@ class BaseRequestRateTest(BaseRobotTest):
+                         parsed_request_rate.seconds,
+                         self.request_rate.seconds
+                     )
++                else:
++                    self.assertIsNone(parsed_request_rate)
+ 
+ 
+ class EmptyFileTest(BaseRequestRateTest, unittest.TestCase):
+@@ -246,6 +248,32 @@ Crawl-delay: pears
+     bad = []
+ 
+ 
++class NonDecimalDigitsTest(BaseRequestRateTest, unittest.TestCase):
++    # Non-decimal Unicode digits pass str.isdigit() but int() rejects
++    # them, so the directive must be silently ignored, not raise.
++    robots_txt = """\
++User-Agent: *
++Disallow: /tmp/
++Crawl-delay: ²
++Request-rate: ²/5
++    """
++    good = ['/foo.html']
++    bad = ['/tmp/']
++    crawl_delay = None
++    request_rate = None
++
++
++class NonDecimalDenominatorTest(BaseRequestRateTest, unittest.TestCase):
++    robots_txt = """\
++User-agent: *
++Disallow: /tmp/
++Request-rate: 5/²
++    """
++    good = ['/foo.html']
++    request_rate = None
++    bad = ['/tmp/']
++
++
+ class AnotherInvalidRequestRateTest(BaseRobotTest, unittest.TestCase):
+     # also test that Allow and Diasallow works well with each other
+     robots_txt = """\
+diff --git a/Lib/urllib/robotparser.py b/Lib/urllib/robotparser.py
+index 0c3e5d92..d267ed00 100644
+--- a/Lib/urllib/robotparser.py
++++ b/Lib/urllib/robotparser.py
+@@ -143,15 +143,15 @@ class RobotFileParser:
+                         # before trying to convert to int we need to make
+                         # sure that robots.txt has valid syntax otherwise
+                         # it will crash
+-                        if line[1].strip().isdigit():
++                        if line[1].strip().isdecimal():
+                             entry.delay = int(line[1])
+                         state = 2
+                 elif line[0] == "request-rate":
+                     if state != 0:
+                         numbers = line[1].split('/')
+                         # check if all values are sane
+-                        if (len(numbers) == 2 and numbers[0].strip().isdigit()
+-                            and numbers[1].strip().isdigit()):
++                        if (len(numbers) == 2 and numbers[0].strip().isdecimal()
++                            and numbers[1].strip().isdecimal()):
+                             entry.req_rate = RequestRate(int(numbers[0]), int(numbers[1]))
+                         state = 2
+                 elif line[0] == "sitemap":
