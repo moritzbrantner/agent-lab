@@ -19,4 +19,5 @@ context, attachments, permission decisions, tool activity, and recoverable runs.
 [Fixed-hardware release thresholds](docs/releases.md) report pass, fail, or
 unavailable on explicit workloads. The research roadmap is implemented; release
 readiness depends on measured correctness and resources, with negative results
-retained alongside successful experiments.
+retained alongside successful experiments. The [failure taxonomy](docs/failures.md)
+classifies every failed release sample from its retained traces.
