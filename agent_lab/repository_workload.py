@@ -7,7 +7,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from agent_lab.experiments import ROOT
+from agent_lab.experiments import ROOT, canonical
 from agent_lab.permissions import Grant, LocalTools, Policy
 from agent_lab.runtime import RuntimeFailure
 
@@ -192,6 +192,13 @@ async def check_patch(workspace, *, allow_baseline=False):
                 "reason": "repository authority changed",
             }
     candidate = (workspace / "runtime.py").read_text()
+    if candidate == original and not allow_baseline:
+        return {
+            "status": "fail",
+            "score": 0,
+            "evaluator": manifest["checker"],
+            "reason": "runtime.py is unchanged",
+        }
     if not (allow_baseline and candidate == original) and not safe_patch(
         original, candidate
     ):
@@ -241,6 +248,29 @@ async def check_patch(workspace, *, allow_baseline=False):
             name for name in expected if observed.get(name) != expected[name]
         ],
     }
+
+
+def require_passing_check(state, tools):
+    """Completion needs a passing check_patch after the last successful edit."""
+    verdict = None
+    for entry in state.working_memory:
+        failed = isinstance(entry["result"], dict) and "error" in entry["result"]
+        if entry["name"] == "replace_text" and not failed:
+            verdict = None
+        elif entry["name"] == "check_patch":
+            verdict = entry["result"]
+    if verdict is not None and verdict.get("status") == "pass":
+        return None
+    if verdict is None:
+        return (
+            "Completion rejected: check_patch has not run since your last edit. "
+            "Edit runtime.py if needed, then call check_patch."
+        )
+    return (
+        "Completion rejected: the last check_patch did not pass: "
+        + canonical(verdict)
+        + ". Revise runtime.py and call check_patch again."
+    )
 
 
 class RepositoryTools:

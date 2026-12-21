@@ -1,3 +1,4 @@
+import json
 import shutil
 import tempfile
 import unittest
@@ -5,10 +6,23 @@ from pathlib import Path
 
 from agent_lab.experiments import ROOT
 from agent_lab.permissions import SandboxUnavailable
+from agent_lab.repository_experiment import repository_run
 from agent_lab.repository_workload import (
+    ADDITION,
+    NEEDLE,
+    RepositorySetupUnavailable,
     check_patch,
     reference_patch,
+    require_passing_check,
     safe_patch,
+)
+from agent_lab.runtime import (
+    AgentConfig,
+    AgentState,
+    Feedback,
+    Reply,
+    SequenceAdapter,
+    ToolCall,
 )
 
 
@@ -49,3 +63,58 @@ class RepositoryWorkloadTests(unittest.IsolatedAsyncioTestCase):
             )
         )
         self.assertFalse(safe_patch(original, patch + "\nimport os\n"))
+
+    def test_completion_needs_a_passing_check_after_the_last_edit(self):
+        state = AgentState("repair")
+        edit = {"name": "replace_text", "arguments": {}, "result": None}
+        rejected = {**edit, "result": {"error": "ValueError", "effect": "none"}}
+        passed = {"name": "check_patch", "arguments": {}, "result": {"status": "pass"}}
+        failed = {"name": "check_patch", "arguments": {}, "result": {"status": "fail"}}
+        for memory, accepted in (
+            ([], False),
+            ([edit], False),
+            ([edit, failed], False),
+            ([edit, passed], True),
+            ([edit, passed, edit], False),
+            ([edit, passed, rejected], True),
+        ):
+            state.working_memory = memory
+            self.assertEqual(require_passing_check(state, {}) is None, accepted)
+
+    async def test_iterative_strategy_recovers_from_runtime_check_verdicts(self):
+        adapter = SequenceAdapter(
+            [
+                Reply("patch ready"),
+                Reply(calls=(ToolCall("read_source", {"path": "runtime.py"}),)),
+                Reply(calls=(ToolCall("replace_text", {"old": "absent", "new": ""}),)),
+                Reply(
+                    calls=(
+                        ToolCall(
+                            "replace_text", {"old": NEEDLE, "new": NEEDLE + ADDITION}
+                        ),
+                    )
+                ),
+                Reply("patch ready"),
+                Reply(calls=(ToolCall("check_patch", {}),)),
+                Reply("patch ready"),
+            ]
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            try:
+                result = await repository_run(
+                    adapter,
+                    AgentConfig(model="historical-reference", max_steps=8),
+                    Path(directory),
+                    feedback=Feedback(require_passing_check),
+                )
+            except (RepositorySetupUnavailable, SandboxUnavailable) as error:
+                self.skipTest(str(error))
+            run_root = Path(directory) / result["run_id"]
+            verification = json.loads((run_root / "verification.json").read_text())
+        self.assertEqual(result["correctness"]["status"], "pass")
+        self.assertEqual(verification["feedback"], ["completion", "completion"])
+        self.assertEqual(result["work"]["model_calls"], 7)
+        self.assertEqual(result["work"]["tool_calls"], 4)
+        self.assertEqual(
+            result["configuration"]["options"]["strategy"], Feedback().name
+        )

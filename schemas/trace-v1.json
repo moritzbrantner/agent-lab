@@ -64,7 +64,8 @@
               "routing",
               "checkpoint",
               "context",
-              "child"
+              "child",
+              "feedback"
             ]
           },
           "metadata": {

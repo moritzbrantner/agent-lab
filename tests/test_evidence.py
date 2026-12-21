@@ -387,3 +387,66 @@ class EvidenceTests(unittest.TestCase):
                 replay.assert_consumed()
                 self.assertEqual(state.output, verification["agent_output"])
                 self.assertEqual(state.tool_calls, result["work"]["tool_calls"])
+
+    def test_iterative_repository_strategy_evidence_replays(self):
+        import asyncio
+
+        from agent_lab.experiments import digest
+        from agent_lab.repository_workload import require_passing_check
+        from agent_lab.runtime import AgentConfig, AgentState, Feedback, run
+        from agent_lab.trace import Replay
+
+        root = ROOT / "evidence/repository/iterative-v1"
+        results = [
+            json.loads(line)
+            for line in (root / "results.jsonl").read_text().splitlines()
+        ]
+        self.assertEqual(len(results), 15)
+        self.assertEqual(
+            digest(results),
+            json.loads((root / "manifest.json").read_text())["results_sha256"],
+        )
+        report = json.loads((root / "report.json").read_text())
+        self.assertEqual(report["reference-fixture"]["passed"], 5)
+        self.assertEqual(
+            set(report["comparisons"]),
+            {
+                "local-model vs reference-fixture",
+                "local-model-iterative vs local-model",
+            },
+        )
+        iterative = [
+            r for r in results if r["configuration"]["options"].get("strategy")
+        ]
+        self.assertEqual(len(iterative), 5)
+        for result in iterative:
+            run_root = root / "runs" / result["run_id"]
+            trace = load_trace(run_root / "trace.json", artifact_root=run_root)
+            verification = json.loads((run_root / "verification.json").read_text())
+            replay = Replay(trace)
+            first = next(e for e in trace["events"] if e["kind"] == "model_request")
+            state = AgentState(
+                trace["payloads"][first["content_ref"]]["messages"][0]["content"]
+            )
+            error = None
+            try:
+                asyncio.run(
+                    run(
+                        replay,
+                        replay.tools(),
+                        AgentConfig(**result["configuration"]),
+                        state,
+                        feedback=Feedback(require_passing_check),
+                    )
+                )
+            except Exception as failure:
+                error = type(failure).__name__
+            self.assertEqual(error, verification["agent_error"])
+            replay.assert_consumed()
+            self.assertEqual(state.output, verification["agent_output"])
+            self.assertEqual(state.tool_calls, result["work"]["tool_calls"])
+            self.assertEqual(state.model_calls, result["work"]["model_calls"])
+            self.assertEqual(
+                [m["feedback"] for m in state.messages if m.get("feedback")],
+                verification["feedback"],
+            )

@@ -86,6 +86,8 @@ class Trace:
             }
         elif kind == "failure":
             public = {"category": payload["category"]}
+        elif kind == "feedback":
+            public = {"check": payload["check"]}
         self.events.append(
             {
                 "id": f"{self.identity['run_id']}:{sequence}",
@@ -167,15 +169,18 @@ class Replay:
         if not document["replayable"]:
             raise ValueError("Replay requires explicit private content retention")
         self.payloads = document["payloads"]
-        self.configuration = next(
+        start = next(
             (
-                self.payloads[event["content_ref"]]["configuration"]
+                self.payloads[event["content_ref"]]
                 for event in document["events"]
                 if event["kind"] == "state"
                 and "configuration" in self.payloads[event["content_ref"]]
             ),
-            None,
+            {},
         )
+        self.configuration = start.get("configuration")
+        # Registered tool names keep runtime-check feedback identical on replay.
+        self.registered = start.get("tools", ())
         self.events = [
             event
             for event in document["events"]
@@ -228,7 +233,7 @@ class Replay:
             self.payloads[e["content_ref"]]["name"]
             for e in self.events
             if e["kind"] == "tool_request"
-        }
+        } | set(self.registered)
 
         def tool(name, arguments):
             request = self._next("tool_request")

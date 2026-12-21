@@ -35,3 +35,35 @@ in private trace sidecars for replay; replay substitutes recorded tool outputs,
 while immutable patch artifacts and independent checks preserve the coding result.
 Generated source fixtures/evidence are excluded from repository formatters to keep
 the original Git snapshot and measured patches immutable.
+
+## Iterative strategy (`iterative-v1`)
+
+`repository_experiment` now runs three groups on the same versioned fixture:
+the reference fixture agent, the local model with the one-shot reference strategy
+(configuration and run identity unchanged), and the local model with
+`Feedback(require_passing_check)` (`options.strategy =
+runtime-check-feedback-v1`). The iterative strategy returns existing runtime-check
+verdicts (see [runtime](runtime.md#strategies)) and only accepts completion after
+a passing `check_patch` that follows the last successful edit. Budgets are the
+same: 8 steps, 2 retries, 16 tool calls, 512 output tokens. `check_patch` is still
+the only correctness authority and runs independently after the agent.
+`verification.json` lists the feedback each run received.
+
+Retained result ([report](../evidence/repository/iterative-v1/report.json),
+qwen2.5-coder:7b, 5 warm repeats each, all repeats identical):
+
+| Strategy | Passed | Model calls | Input tokens | Generated | Tool calls | Wall s | Peak RAM |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| reference fixture | 5/5 | 4 | 0 | 0 | 3 | 0.4 | 86 MB |
+| local one-shot | 0/5 | 1 | 293 | 275 | 0 | 4.2 | 916 MB |
+| local iterative | 0/5 | 8 | 31712 | 1363 | 7 | 26.2 | 1.6 GB |
+
+Negative result, retained. Feedback changes the behaviour: the one-shot run
+finishes without any tool; the iterative run reads `runtime.py`, attempts an
+edit, runs `check_patch`, and recovers from one cut-off reply. It still fails:
+its only edit tries to replace prompt text that is not in `runtime.py`
+("Replacement must match exactly once"), after which it re-reads the file until
+the step budget is exhausted. The next observable failure is edit targeting
+(tool-arguments/edit-quality), not premature completion. The baseline-hardware
+check is reported in `manifest.json` (`baseline_hardware_drift`) instead of
+refusing the run; all three groups ran on the same measured hardware.

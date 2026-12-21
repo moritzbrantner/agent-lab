@@ -7,6 +7,7 @@ from pathlib import Path
 from agent_lab.runtime import (
     AgentConfig,
     AgentState,
+    Feedback,
     Reply,
     SequenceAdapter,
     ToolCall,
@@ -43,6 +44,46 @@ class TraceTests(unittest.TestCase):
                 [e["sequence"] for e in recording["events"]],
                 list(range(len(recording["events"]))),
             )
+
+    def test_feedback_trajectory_replays_identically(self):
+        trace = Trace("run", "sum", "config", retain_content=True)
+        original = AgentState("sum")
+        tools = {"sum": lambda a: sum(a["numbers"]), "unused": lambda a: 0}
+        asyncio.run(
+            run(
+                SequenceAdapter(
+                    [
+                        Reply(calls=(ToolCall("add", {}),)),
+                        Reply(calls=(ToolCall("sum", {}),)),
+                        Reply(calls=(ToolCall("sum", {"numbers": [2, 3]}),)),
+                        Reply("5"),
+                    ]
+                ),
+                tools,
+                AgentConfig(),
+                original,
+                trace.emit,
+                feedback=Feedback(),
+            )
+        )
+        kinds = [e["kind"] for e in trace.events]
+        self.assertIn("feedback", kinds)
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "trace.json"
+            trace.save(path)
+            replay = Replay(load_trace(path))
+            state = AgentState("sum")
+            asyncio.run(
+                run(
+                    replay,
+                    replay.tools(),
+                    AgentConfig(),
+                    state,
+                    feedback=Feedback(),
+                )
+            )
+            replay.assert_consumed()
+            self.assertEqual(state, original)
 
     def test_private_payloads_are_absent_by_default(self):
         trace = Trace("run", "task", "config")
