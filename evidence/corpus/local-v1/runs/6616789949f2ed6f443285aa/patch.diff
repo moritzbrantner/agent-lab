@@ -1,0 +1,15 @@
+--- a/src/_weakrefset.py
++++ b/src/_weakrefset.py
+@@ -41,6 +41,12 @@
+ 
+     def __reduce__(self):
+         return self.__class__, (list(self),), self.__getstate__()
++
++    def __copy__(self):
++        raise TypeError(f"cannot copy {type(self).__name__!r} object")
++
++    def __deepcopy__(self, memo):
++        raise TypeError(f"cannot copy {type(self).__name__!r} object")
+ 
+     def add(self, item):
+         self.data.add(ref(item, self._remove))

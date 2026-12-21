@@ -1,0 +1,11 @@
+--- a/src/mimetypes.py
++++ b/src/mimetypes.py
+@@ -255,7 +255,7 @@
+         list of standard types, else to the list of non-standard
+         types.
+         """
+-        while line := fp.readline():
++        while line := fp.readline(encoding='utf-8', errors='ignore'):
+             words = line.split()
+             for i in range(len(words)):
+                 if words[i][0] == '#':

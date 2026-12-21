@@ -1,0 +1,11 @@
+--- a/src/random.py
++++ b/src/random.py
+@@ -1067,7 +1067,7 @@
+         try:
+             # Is it an integer?
+             val = int(val)
+-            return randint(1, val)
++            return randint(1 if val > 0 else 1, abs(val))
+         except ValueError:
+             try:
+                 # Is it a float?

@@ -1,0 +1,86 @@
+diff --git a/Lib/http/cookiejar.py b/Lib/http/cookiejar.py
+index e33cff21..4197898a 100644
+--- a/Lib/http/cookiejar.py
++++ b/Lib/http/cookiejar.py
+@@ -1583,12 +1583,22 @@ class CookieJar:
+             # attribute does not match the request host (step 6) before an
+             # existing cookie is removed (steps 11-12)
+             if self._policy.set_ok(cookie, request):
+-                try:
+-                    self.clear(domain, path, name)
+-                except KeyError:
+-                    pass
+-                _debug("Expiring cookie, domain='%s', path='%s', name='%s'",
+-                       domain, path, name)
++                domains = [cookie.domain]
++                undotted = cookie.domain.removeprefix(".")
++                if undotted != cookie.domain and undotted in self._cookies:
++                    alt_cookie = copy.copy(cookie)
++                    alt_cookie.domain = undotted
++                    alt_cookie.domain_specified = False
++                    if self._policy.set_ok(alt_cookie, request):
++                        domains.append(undotted)
++                for d in domains:
++                    try:
++                        self.clear(d, path, name)
++                    except KeyError:
++                        pass
++                    else:
++                        _debug("Expiring cookie, domain='%s', path='%s', name='%s'",
++                               d, path, name)
+             return None
+ 
+         return cookie
+diff --git a/Lib/test/test_http_cookiejar.py b/Lib/test/test_http_cookiejar.py
+index a7cbc23f..d598b906 100644
+--- a/Lib/test/test_http_cookiejar.py
++++ b/Lib/test/test_http_cookiejar.py
+@@ -792,6 +792,48 @@ class CookieTests(unittest.TestCase):
+                           'session=x; Domain=.victim.test; Path=/; Max-Age=0')
+         self.assertEqual(len(c), 0)
+ 
++    def test_expired_cookie_clears_domain_without_leading_dot(self):
++        for url, cookie_domain in (
++            ("http://localhost:8088/", "localhost"),
++            ("http://www.example.com/", "example.com"),
++        ):
++            for header_domain in (cookie_domain, f".{cookie_domain}"):
++                with self.subTest(url=url, header_domain=header_domain):
++                    c = CookieJar()
++                    c.set_cookie(Cookie(
++                        0, "TestCookie", "deprecated", None, False,
++                        cookie_domain, True, False, "/", True,
++                        False, None, True, None, None, {},
++                    ))
++                    hdr = f'TestCookie=""; Domain={header_domain}; Max-Age=0; Path=/'
++                    interact_netscape(c, "http://www.attacker.test/", hdr)
++                    self.assertEqual(len(c), 1)
++                    interact_netscape(c, url, hdr)
++                    self.assertEqual(len(c), 0)
++
++        c = CookieJar()
++        interact_netscape(c, "http://www.example.com/", "session=secret; Path=/")
++        interact_netscape(c, "http://www.example.com/",
++                          "session=; Domain=www.example.com; Max-Age=0; Path=/")
++        self.assertEqual(len(c), 0)
++
++    def test_expired_cookie_for_blocked_undotted_domain_is_ignored(self):
++        for header_domain in ("example.com", ".example.com"):
++            with self.subTest(header_domain=header_domain):
++                c = CookieJar()
++                c.set_cookie(Cookie(
++                    0, "session", "secret", None, False,
++                    "example.com", True, False, "/", True,
++                    False, None, True, None, None, {},
++                ))
++                hdr = f"session=x; Domain={header_domain}; Path=/; Max-Age=0"
++                c.set_policy(DefaultCookiePolicy(blocked_domains=["example.com"]))
++                interact_netscape(c, "http://www.example.com/", hdr)
++                self.assertEqual(len(c), 1)
++                c.set_policy(DefaultCookiePolicy())
++                interact_netscape(c, "http://www.example.com/", hdr)
++                self.assertEqual(len(c), 0)
++
+     def test_default_path(self):
+         # RFC 2965
+         pol = DefaultCookiePolicy(rfc2965=True)

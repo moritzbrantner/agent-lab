@@ -1,0 +1,96 @@
+diff --git a/Lib/netrc.py b/Lib/netrc.py
+index bd003e80..26e4002c 100644
+--- a/Lib/netrc.py
++++ b/Lib/netrc.py
+@@ -48,11 +48,12 @@ class _netrclex:
+     def get_token(self):
+         if self.pushback:
+             return self.pushback.pop(0)
+-        token = ""
++        token = None
+         fiter = iter(self._read_char, "")
+         for ch in fiter:
+             if ch in self.whitespace:
+                 continue
++            token = ""
+             if ch == '"':
+                 for ch in fiter:
+                     if ch == '"':
+@@ -96,9 +97,9 @@ class netrc:
+             # Look for a machine, default, or macdef top-level keyword
+             saved_lineno = lexer.lineno
+             toplevel = tt = lexer.get_token()
+-            if not tt:
++            if tt is None:
+                 break
+-            elif tt[0] == '#':
++            elif tt.startswith('#'):
+                 if lexer.lineno == saved_lineno and len(tt) == 1:
+                     lexer.instream.readline()
+                 continue
+@@ -135,20 +136,20 @@ class netrc:
+             while 1:
+                 prev_lineno = lexer.lineno
+                 tt = lexer.get_token()
+-                if tt.startswith('#'):
++                if tt is not None and tt.startswith('#'):
+                     if lexer.lineno == prev_lineno:
+                         lexer.instream.readline()
+                     continue
+-                if tt in {'', 'machine', 'default', 'macdef'}:
++                if tt in {None, 'machine', 'default', 'macdef'}:
+                     self.hosts[entryname] = (login, account, password)
+                     lexer.push_token(tt)
+                     break
+                 elif tt == 'login' or tt == 'user':
+-                    login = lexer.get_token()
++                    login = lexer.get_token() or ''
+                 elif tt == 'account':
+-                    account = lexer.get_token()
++                    account = lexer.get_token() or ''
+                 elif tt == 'password':
+-                    password = lexer.get_token()
++                    password = lexer.get_token() or ''
+                 else:
+                     raise NetrcParseError("bad follower token %r" % tt,
+                                           file, lexer.lineno)
+diff --git a/Lib/test/test_netrc.py b/Lib/test/test_netrc.py
+index 9d720f62..7eca33fc 100644
+--- a/Lib/test/test_netrc.py
++++ b/Lib/test/test_netrc.py
+@@ -59,6 +59,9 @@ class NetrcTestCase(unittest.TestCase):
+             "machine host.domain.com login",
+             "machine host.domain.com account",
+             "machine host.domain.com password",
++            "machine host.domain.com login \"\"",
++            "machine host.domain.com account \"\"",
++            "machine host.domain.com password \"\"",
+             "machine host.domain.com login \"\" account",
+             "machine host.domain.com login \"\" password",
+             "machine host.domain.com account \"\" password"
+@@ -71,6 +74,9 @@ class NetrcTestCase(unittest.TestCase):
+             "default login",
+             "default account",
+             "default password",
++            "default login \"\"",
++            "default account \"\"",
++            "default password \"\"",
+             "default login \"\" account",
+             "default login \"\" password",
+             "default account \"\" password"
+@@ -79,6 +85,15 @@ class NetrcTestCase(unittest.TestCase):
+             nrc = self.make_nrc(item)
+             self.assertEqual(nrc.hosts['default'], ('', '', ''))
+ 
++    def test_empty_quoted_token_is_not_eof(self):
++        data = (
++            '"" invalid',
++            'machine host.domain.com "" invalid',
++        )
++        for item in data:
++            with self.subTest(item=item):
++                self.assertRaises(netrc.NetrcParseError, self.make_nrc, item)
++
+     def test_invalid_tokens(self):
+         data = (
+             "invalid host.domain.com",

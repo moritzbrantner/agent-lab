@@ -1,0 +1,60 @@
+{
+  "capabilities": [
+    "encoding",
+    "localization",
+    "multi-hunk-edit"
+  ],
+  "category": "error-handling",
+  "checker": "historical-tests-v1",
+  "difficulty": "small",
+  "difficulty_metrics": {
+    "changed_source_lines": 4,
+    "source_hunks": 2,
+    "workspace_source_files": 1
+  },
+  "editable": [
+    "src/mimetypes.py"
+  ],
+  "hidden": {
+    "expected.json": "1aa9986fe6ec45ee7d7ef25d1e6cbcb1a6a12f00749b6a8ed37345efa0c30749",
+    "reference.patch": "e9007d16f974caecd13d5624cb1e990ad77546f211f0f736dea57761e4603981",
+    "test_mimetypes.py": "e063280fe8e173d758d2c387be6b3e90dd2043b15c0dffe86e4346446f3137e8"
+  },
+  "hidden_tests": "test_mimetypes.py",
+  "id": "mimetypes-invalid-utf8",
+  "instructions": {
+    "note": "Recorded from the source revision; none means the repository had no agent instruction files at that commit.",
+    "repository_local": []
+  },
+  "modules": [
+    "mimetypes"
+  ],
+  "provenance": {
+    "branch": "3.14",
+    "fix_commit": "709041c34b8bb8d04e63987348ea6f061fb99531",
+    "fix_committed": "2026-08-04T17:13:24Z",
+    "fix_subject": "[3.14] gh-117807: Handle invalid UTF-8 in mimetypes map files (GH-151216) (GH-155184)",
+    "fixed": {
+      "src/mimetypes.py": "1307cd9736918e9e1dc1f8fe15539eef97c52769db23bf0fc207b5e5ed8c57f2"
+    },
+    "issue": "gh-117807",
+    "license": "PSF-2.0 (see ../LICENSE)",
+    "source_commit": "b669be3c2b44f1f9087f310df4801febc33dc71a",
+    "source_repository": "https://github.com/python/cpython",
+    "tests": {
+      "fail_to_pass": 3,
+      "pass_to_pass": 35,
+      "visible_passing": 35
+    }
+  },
+  "schema_version": 1,
+  "source_root": "src",
+  "split": "development",
+  "statement": "mimetypes raises UnicodeDecodeError when map files are not unicode encoded\n\n# Bug report\n\n### Bug description:\n\nHi, when I use the `mimetypes` module and one of the known `mime.types` files include a non utf-8 encoded comment, the operation fails with `UnicodeDecodeError`:\n\n```pytb\n......\n  File \"/usr/lib/python3.9/urllib/request.py\", line 1506, in open_local_file\n    mtype = mimetypes.guess_type(filename)[0]\n  File \"/usr/lib/python3.9/mimetypes.py\", line 289, in guess_type\n    init()\n  File \"/usr/lib/python3.9/mimetypes.py\", line 362, in init\n    db.read(file)\n  File \"/usr/lib/python3.9/mimetypes.py\", line 204, in read\n    self.readfp(fp, strict)\n  File \"/usr/lib/python3.9/mimetypes.py\", line 215, in readfp\n    line = fp.readline()\n  File \"/usr/lib/python3.9/codecs.py\", line 322, in decode\n    (result, consumed) = self._buffer_decode(data, self.errors, final)\nUnicodeDecodeError: 'utf-8' codec can't decode byte 0x83 in position 168: invalid start byte\n```\n\nThe same can be forced with:\n```python\nimport mimetypes\nmimetypes.init(files=[\"mimefile\"]) \n```\nand occurs because the file is opened in text mode expecting unicode encoding: https://github.com/python/cpython/blob/2e098abf95fc50f0d9a747140f8e17c5d8b65bce/Lib/mimetypes.py#L215\n\nI am not sure whether there is a convention for which encoding the `mime.types` file will use, but I feel that at least comments should be allowed in any encoding?\n\n### CPython versions tested on:\n\n3.9, 3.11\n\n### Operating systems tested on:\n\nLinux, Other\n\n<!-- gh-linked-prs -->\n### Linked PRs\n* gh-151216\n* gh-155183\n* gh-155184\n* gh-155185\n<!-- /gh-linked-prs -->",
+  "version": 1,
+  "visible_tests": "tests/test_mimetypes.py",
+  "workspace": {
+    "src/mimetypes.py": "4a4e30ce7d070b3887b8bdd95cc01f418d7fd26e19b6430fd6a1dda9850ec743",
+    "tests/test_mimetypes.py": "3ca6e6002095c583933150d227088ce0949c26bba62b53853c2c834fdece238b"
+  }
+}

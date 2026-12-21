@@ -1,0 +1,42 @@
+diff --git a/Lib/test/test_robotparser.py b/Lib/test/test_robotparser.py
+index 1ec64da0..2660820b 100644
+--- a/Lib/test/test_robotparser.py
++++ b/Lib/test/test_robotparser.py
+@@ -844,5 +844,20 @@ class NetworkTestCase(unittest.TestCase):
+         self.assertIsNone(parser.crawl_delay('*'))
+         self.assertIsNone(parser.request_rate('*'))
+ 
++
++class RepeatedUserAgentTest(unittest.TestCase):
++
++    def test_many_duplicate_user_agents(self):
++        # gh-162282: a User-agent repeated within one group must not be
++        # merged into that group once per repetition (quadratic time).
++        body = "User-agent: evil\n" * 1000 + "Disallow: /\n"
++        parser = urllib.robotparser.RobotFileParser()
++        parser.parse(body.splitlines())
++        entry = parser.groups["evil"]
++        self.assertIs(entry, parser.entries[0])
++        self.assertEqual(len(entry.rulelines), 1)
++        self.assertFalse(parser.can_fetch("evil", "/"))
++
++
+ if __name__=='__main__':
+     unittest.main()
+diff --git a/Lib/urllib/robotparser.py b/Lib/urllib/robotparser.py
+index d267ed00..9cb97d5f 100644
+--- a/Lib/urllib/robotparser.py
++++ b/Lib/urllib/robotparser.py
+@@ -83,8 +83,12 @@ class RobotFileParser:
+ 
+     def _add_entry(self, entry):
+         self.entries.append(entry)
++        seen = set()
+         for agent in entry.useragents:
+             agent = agent.lower()
++            if agent in seen:
++                continue
++            seen.add(agent)
+             if agent not in self.groups:
+                 self.groups[agent] = entry
+             else:

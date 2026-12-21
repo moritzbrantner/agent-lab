@@ -1,0 +1,393 @@
+{
+  "schema_version": 1,
+  "source_repository": "https://github.com/python/cpython",
+  "split_rule": "per category, ordered by fix date, every third task is held-out; frozen before any optimization",
+  "statement_rule": "upstream issue title and body as filed, truncated at 2000 characters",
+  "tasks": [
+    {
+      "id": "textwrap-long-word-space",
+      "fix_commit": "ade6dea24bcb3daa18447edc46a4dbfa351df45d",
+      "issue": "gh-139065",
+      "category": "localized-bug",
+      "capabilities": [
+        "text-layout"
+      ],
+      "statement": "textwrap can leave a trailing space before long word\n\n# Bug report\n\n```pycon\n>>> textwrap.wrap('Did you say \"supercalifragilisticexpialidocious?\" How *do* you spell that odd word, anyways?', 12)\n['Did you say ', '\"supercalifr', 'agilisticexp', 'ialidocious?', '\" How *do*', 'you spell', 'that odd', 'word,', 'anyways?']\n```\nNote a trailing space in the first line. No trailing spaces in other lines.\n\nThis is even in the tests, but I do not think it is an intentional behavior. The bug was introduced in the fix for:\n\n* gh-45487\n\n\n<!-- gh-linked-prs -->\n### Linked PRs\n* gh-139070\n* gh-139902\n* gh-139903\n<!-- /gh-linked-prs -->",
+      "split": "held-out"
+    },
+    {
+      "id": "fractions-format-leading-zeros",
+      "fix_commit": "b2a2f032dcd82c676ab315374994227ca3a398d3",
+      "issue": "gh-130662",
+      "category": "localized-bug",
+      "capabilities": [
+        "format-spec-parsing"
+      ],
+      "statement": "format(Fraction(1, 3), '.016f') raises ValueError\n\n# Bug report\n\n### Bug description:\n\nc.f.\n```python\n>>> format(float(Fraction(1, 3)), '.016f')\n'0.3333333333333333'\n```\n\nLooking on [docs](https://docs.python.org/3.14/library/string.html#format-specification-mini-language), I think that float formatting better conforms to the specification.\n\nSimilar issue is valid for the width:\n```py\n>>> format(float(Fraction(1, 3)), '0030.016f')\n'0000000000000.3333333333333333'\n>>> format(Fraction(1, 3), '0030.016f')\nTraceback (most recent call last):\n  File \"<python-input-3>\", line 1, in <module>\n    format(Fraction(1, 3), '0030.016f')\n    ~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.13/fractions.py\", line 577, in __format__\n    raise ValueError(\n    ...<2 lines>...\n    )\nValueError: Invalid format specifier '0030.016f' for object of type 'Fraction'\n```\n\n### CPython versions tested on:\n\nCPython main branch\n\n### Operating systems tested on:\n\n_No response_\n\n<!-- gh-linked-prs -->\n### Linked PRs\n* gh-130663\n* gh-130717\n* gh-132549\n* gh-135026\n* gh-136361\n* gh-136362\n* gh-160723\n* gh-160729\n* gh-160730\n<!-- /gh-linked-prs -->",
+      "split": "development"
+    },
+    {
+      "id": "ipaddress-network-exploded-scope",
+      "fix_commit": "0a1a050cfd29150208ee020ebc1a27b320341375",
+      "issue": "gh-161384",
+      "category": "localized-bug",
+      "capabilities": [
+        "string-formatting"
+      ],
+      "statement": "ipaddress: IPv6Network.exploded fails for networks with a scope ID\n\n### Bug report\n\nAfter gh-88178, `.exploded` works for a scoped `IPv6Address`, but a scoped `IPv6Network` still fails:\n\n```python\n>>> import ipaddress\n>>> n = ipaddress.IPv6Network('fe80::%eth0/64')\n>>> str(n)\n'fe80::%eth0/64'\n>>> n.exploded\nipaddress.AddressValueError: Only hex digits permitted in '%eth0' in 'fe80::%eth0'\n```\n\nI'd expect `'fe80:0000:0000:0000:0000:0000:0000:0000%eth0/64'`.\n\nThe network branch of `_BaseV6._explode_shorthand_ip_string` still re-parses `str(self.network_address)`,\nwhich includes the `%scope`. Building the hex from `int(self.network_address)` and appending the scope, like the\naddress branch, fixes it. I'm happy to send a PR with a test.\n\n\n### CPython versions tested on:\n\n3.13, 3.14, CPython main branch\n\n### Operating systems tested on:\n\nLinux\n\n<!-- gh-linked-prs -->\n### Linked PRs\n* gh-161398\n* gh-162715\n* gh-163091\n* gh-163092\n<!-- /gh-linked-prs -->",
+      "split": "held-out"
+    },
+    {
+      "id": "gettext-c2py-unary-not",
+      "fix_commit": "4733ac0118baf10b106762c78cae4d885fac6f42",
+      "issue": "gh-157451",
+      "category": "localized-bug",
+      "capabilities": [
+        "expression-parsing"
+      ],
+      "statement": "gettext.c2py mistranslates unary `!` before a binary operator (wrong operator precedence)\n\n# Bug report\n\n`gettext.c2py()` compiles a C plural-form expression into an equivalent Python function. In C the unary `!` operator binds **tighter** than every binary operator, so `!n + 1` means `(!n) + 1`. But `c2py` emits a bare `not ` prefix (`Lib/gettext.py`, in `_parse`) and then appends the binary operators onto the whole string. Because Python's `not` binds **looser** than arithmetic/comparison operators, `!n + 1` is compiled to `not n + 1`, i.e. `not (n + 1)` \u2014 a different expression.\n\n## Reproduction\n\n```python\nimport gettext\n\ngettext.c2py('!n + 1')(0)   # -> 0   ; C says (!0)+1 == 2\ngettext.c2py('!n + 1')(1)   # -> 0   ; C says (!1)+1 == 1\ngettext.c2py('!n < 3')(0)   # -> 0   ; C: (!0) < 3 == 1  (!n is 0/1, always < 3)\ngettext.c2py('!n*2')(0)     # -> 1   ; C: (!0)*2 == 2\n```\n\nThe generated source for `'!n + 1'` is `int(not n + 1)` (i.e. `int(not (n + 1))`) instead of `int((not n) + 1)`.\n\nOnly two forms happen to work today: a bare `!x` with nothing after it (which is what `test_negation` covers, e.g. `!!!n`), and `!(...)` with no trailing binary operator.\n\n## Impact\n\n`c2py` is public API and is also used by `GNUTranslations._parse` to compile the `plural=` rule from a catalog's `Plural-Forms` header, so a valid `.mo` whose plural rule applies `!` before a binary operator selects the wrong plural form from `ngettext()`.\n\n## Why it's not caught\n\n`test_gettext.test_negation` only exercises `!!!n` (no following binary operator), which is exactly the case that works, so the precedence bug is not pinned by any test. The neighbouring cases (chained comparisons, `/`\u2192`//`) are handled deliberately; unary `!` was overlooked.\n\n## Fix\n\nNegate the operand as a self-contained parenthesised unit (`(not <operand>)`) before the binary-operator loop, so `!n + 1` compiles to `(not n) + 1`. Double negation still normalises to 0/1 (`!!n` \u2192 `(not (not n))`). I have a small patch + tests and will open a PR referencing this issue.\n\n[issue text truncated]",
+      "split": "held-out"
+    },
+    {
+      "id": "ast-unparse-format-spec-braces",
+      "fix_commit": "54e29eec3885bee38ec591031dfdc3ef6829a678",
+      "issue": "gh-162622",
+      "category": "localized-bug",
+      "capabilities": [
+        "code-generation"
+      ],
+      "statement": "ast.unparse can emit invalid syntax for literal braces in format specifiers\n\n### Bug report\n\nusing a literal opening brace as the fill character works in the original f string. ast.unparse writes the brace without escaping it, so parsing the generated source raises a syntax error.\n\n```python\nimport ast\n\nsource = r'f\"{7:\\x7b>3}\"'\nprint(eval(source))\nprint(eval(ast.unparse(ast.parse(source, mode=\"eval\"))))\n```\n\n### CPython versions tested on:\n\nCPython main branch\n\n### Operating systems tested on:\n\nmacOS\n\n\n<!-- gh-linked-prs -->\n### Linked PRs\n* gh-162623\n* gh-162626\n* gh-162627\n<!-- /gh-linked-prs -->",
+      "split": "development"
+    },
+    {
+      "id": "plistlib-base64-line-width",
+      "fix_commit": "6447fa3f1997cfdbc3d87b3cdcee25d851278c29",
+      "issue": "gh-143346",
+      "category": "localized-bug",
+      "capabilities": [
+        "numeric-reasoning"
+      ],
+      "statement": "Incorrect calculation of indentation width in case of mixed tabs and spaces in plistlib\n\n# Bug report\n\nThere is the `indent` parameter in `plistlib._PlistWriter`, which is `b'\\t'` by default. `write_bytes()` calculates the width of the indentation, but doe it incorrect if the indentation is a mix of tabs and spaces.\n\nNow, there is no public API to specify `indent`. it is always `b'\\t'`, for which an incorrect code works correctly. But if someone uses private `plistlib._PlistWriter`, they can encounter that bug.\n\n\n<!-- gh-linked-prs -->\n### Linked PRs\n* gh-143347\n* gh-143719\n* gh-143720\n<!-- /gh-linked-prs -->",
+      "split": "development"
+    },
+    {
+      "id": "reprlib-huge-int",
+      "fix_commit": "3cdb659a0cbf2c67100b172e7ece6b906ea45718",
+      "issue": "gh-135487",
+      "category": "localized-bug",
+      "capabilities": [
+        "numeric-reasoning"
+      ],
+      "statement": "Using `reprlib.repr` fails for very large numbers\n\n# Bug report\n\n### Bug description:\n\n### The bug\n\n`reprlib.Repr.repr_int` fails if the integer exceeds the string conversion limit (on line 184)\n\nhttps://github.com/python/cpython/blob/6eb6c5dbfb528bd07d77b60fd71fd05d81d45c41/Lib/reprlib.py#L183-L189\n\nThis impacts other parts of the standard library which use `reprlib.Repr`. A [quick code search](https://github.com/search?q=repo%3Apython%2Fcpython+reprlib+language%3APython+NOT+path%3A%2F%5ELib%5C%2Ftest%5C%2F%2F&type=code&l=Python) reveals that this affects/could affect:\n- `pydoc`\n- `bdb`\n- `idlelib` & IDLE (debugger-related things)\n- `asyncio`\n\nSee https://github.com/python/cpython/issues/135487#issuecomment-2971467201 for detailed rationale for why IMHO this is a bug.\n\n### `pydoc` example\n\nGiven the following code (in a file called `temp11.py`),\n```python\na = 1 << 19000\n```\nrunning `pydoc` on it like `python -m pydoc '.\\temp11.py'` gives the following error:\n<details><summary>Stack trace</summary>\n<p>\n<pre><code>Traceback (most recent call last):\n  File \"<frozen runpy>\", line 198, in _run_module_as_main\n  File \"<frozen runpy>\", line 88, in _run_code\n  File \"C:\\Python313\\Lib\\pydoc.py\", line 2846, in <module>\n    cli()\n    ~~~^^\n  File \"C:\\Python313\\Lib\\pydoc.py\", line 2807, in cli\n    help.help(arg, is_cli=True)\n    ~~~~~~~~~^^^^^^^^^^^^^^^^^^\n  File \"C:\\Python313\\Lib\\pydoc.py\", line 2062, in help\n    else: doc(request, 'Help on %s:', output=self._output, is_cli=is_cli)\n          ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"C:\\Python313\\Lib\\pydoc.py\", line 1773, in doc\n    pager(render_doc(thing, title, forceload), f'Help on {what!s}')\n          ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"C:\\Python313\\Lib\\pydoc.py\", line 1758, in render_doc\n    return title % desc + '\\n\\n' + renderer.document(object, name)\n                                   ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^\n  File \"C:\\Python313\\Lib\\pydoc.py\", line 543, in document\n[issue text truncated]",
+      "split": "development"
+    },
+    {
+      "id": "timeit-singular-sec",
+      "fix_commit": "1f177749c52bfaa015e962cbf2e0e1c15d0979df",
+      "issue": "gh-148254",
+      "category": "localized-bug",
+      "capabilities": [
+        "string-formatting"
+      ],
+      "statement": "`timeit` hardcodes plural \"secs\"\n\n# Bug report\n\n### Bug description:\n\nhttps://github.com/python/cpython/blob/8687b9d731b1e402214cace2994963fb88f5a41f/Lib/timeit.py#L342-L347\n\nThis should instead account for the (unlikely) situation that `time_taken == 1 sec`, like we do for loops.\n\n### CPython versions tested on:\n\nCPython main branch\n\n### Operating systems tested on:\n\n_No response_\n\n<!-- gh-linked-prs -->\n### Linked PRs\n* gh-148290\n* gh-148303\n* gh-148304\n<!-- /gh-linked-prs -->",
+      "split": "development"
+    },
+    {
+      "id": "bdb-clear-shared-line-breaks",
+      "fix_commit": "7e03ae8789611c53bcb854fb313741803c0f87b9",
+      "issue": "gh-149015",
+      "category": "localized-bug",
+      "capabilities": [
+        "collection-mutation"
+      ],
+      "statement": "bdb.clear_all_file_breaks skips breakpoints when multiple breakpoints share a line\n\n### Bug report\n\n#### Bug description:\n\n`bdb.Bdb.clear_all_file_breaks(filename)` iterates over a list while mutating\nit via `Breakpoint.deleteMe()`, which removes elements from the same list.\nWhen two or more breakpoints exist at the same `(filename, lineno)`, this\nclassic iterate-and-delete pattern skips alternate elements, leaving orphan\n`Breakpoint` instances in `Breakpoint.bplist` and `Breakpoint.bpbynumber`.\n\nThe same module already uses the defensive slice-copy pattern in\n`clear_break()` (the sibling function), so this is a clear local\ninconsistency, not a contractual choice.\n\n#### Internal asymmetry (smoking gun):\n\nIn `Lib/bdb.py`:\n\n`clear_break()` \u2014 defensive copy:\n```python\nfor bp in Breakpoint.bplist[filename, lineno][:]:\n    bp.deleteMe()\n```\n\n`clear_all_file_breaks()` \u2014 no copy:\n```python\nfor line in self.breaks[filename]:\n    blist = Breakpoint.bplist[filename, line]\n    for bp in blist:        # iterating raw list\n        bp.deleteMe()        # mutates blist\n```\n\nBoth functions delete breakpoints via the same `deleteMe()` mechanism, which\nremoves from `Breakpoint.bplist[(filename, lineno)]`. The asymmetric defense\nbetween sibling functions is the strongest evidence this is an oversight\nrather than a deliberate design choice.\n\n#### Reproducer:\n\n```python\nimport bdb\n\nclass MyDbg(bdb.Bdb): pass\n\ndbg = MyDbg()\n# Three breakpoints at the same (file, line)\ndbg.set_break(__file__, 10)\ndbg.set_break(__file__, 10)\ndbg.set_break(__file__, 10)\n\n# Snapshot before clearing\nkey = (bdb.canonic(__file__), 10)\nbefore = list(bdb.Breakpoint.bplist.get(key, []))\nprint(f\"Before: {len(before)} breakpoints in Breakpoint.bplist[{key}]\")\n\n# Clear all in this file\ndbg.clear_all_file_breaks(bdb.canonic(__file__))\n\n# Snapshot after clearing\nafter = list(bdb.Breakpoint.bplist.get(key, []))\nprint(f\"After:  {len(after)} breakpoints in Breakpoint.bplist[{key}]\")\nprint(f\"Orphans in Breakpoint.bpbynumber: \"\n[issue text truncated]",
+      "split": "development"
+    },
+    {
+      "id": "shlex-quote-type-check",
+      "fix_commit": "18dfc1d6c4ba9e1cc8fd5c824095abc9bf6918c6",
+      "issue": "gh-138804",
+      "category": "api-contract",
+      "capabilities": [
+        "input-validation"
+      ],
+      "statement": "Exception thrown by shlex.quote changed in 3.14 and is not documented\n\n# Bug report\n\n### Bug description:\n\nIt seems to me that https://github.com/python/cpython/pull/132036 not only made the import time faster but did also change the exception thrown if the arguments in shlex.quote are not of type str. \n\nIt used to be \"TypeError\", now it is \"AttributeError\" .\n\nI am not able to find this change in the release notes or the PR.\n\nTest code:\n```python\nimport shlex\n\nshlex.quote(123)\n```\n\nTest run on the shell:\n```bash\n\u279c for i in 10 11 12 13 14 ; do echo \"3.$i\" ; uv run --python 3.$i test.py 2>&1 | tail -n 1 ; done\n3.10\nTypeError: expected string or bytes-like object\n3.11\nTypeError: expected string or bytes-like object, got 'int'\n3.12\nTypeError: expected string or bytes-like object, got 'int'\n3.13\nTypeError: expected string or bytes-like object, got 'int'\n3.14\nAttributeError: 'int' object has no attribute 'isascii'\n```\n\n### CPython versions tested on:\n\n3.10, 3.11, 3.12, 3.13, 3.14\n\n### Operating systems tested on:\n\nmacOS\n\n<!-- gh-linked-prs -->\n### Linked PRs\n* gh-138809\n* gh-138846\n<!-- /gh-linked-prs -->",
+      "split": "development"
+    },
+    {
+      "id": "hmac-digest-non-bytes-key",
+      "fix_commit": "cf0658df79a2f0bcb21c731c1de327dec4eeae2c",
+      "issue": "gh-155426",
+      "category": "api-contract",
+      "capabilities": [
+        "input-validation"
+      ],
+      "statement": "Raise `TypeError` in pure Python `hmac.digest` for non-bytes keys\n\n# Bug report\n\n### Bug description:\n\n`hmac.digest()` reaches `key.ljust()` with a key type its own class rejects by name, so `hmac.digest(memoryview(key), msg, \"md5\")` raises `AttributeError` instead of `TypeError` as `hmac.HMAC` does. I'm aligning the exceptions here but I may consider accepting other types later.\n\n\n\n### CPython versions tested on:\n\nCPython main branch\n\n### Operating systems tested on:\n\n_No response_\n\n<!-- gh-linked-prs -->\n### Linked PRs\n* gh-155427\n* gh-159743\n* gh-159744\n<!-- /gh-linked-prs -->",
+      "split": "held-out"
+    },
+    {
+      "id": "random-cli-non-positive",
+      "fix_commit": "65dfc1670a48efb0dd0023fef0f1f8fad485c6fd",
+      "issue": "gh-161452",
+      "category": "api-contract",
+      "capabilities": [
+        "cli-behaviour"
+      ],
+      "statement": "`python -m random N` prints a float for an integer N <= 0\n\n### Bug report\n\n### Bug description:\n\nThe command-line interface of `random` documents that, when no option is given, an integer input is handled \"same as `--integer`\". For an integer that is zero or negative, it prints a random float instead:\n\n```shell\n$ python -m random -i 0\nTraceback (most recent call last):\n  ...\nValueError: empty range in randint(1, 0)\n$ python -m random 0\n0.0\n$ python -m random -5\n-2.8133945085995364\n```\n\n`main()` calls `randint()` inside the same `try` block that converts the input with `int()`:\n\n```python\ntry:\n    # Is it an integer?\n    val = int(val)\n    return randint(1, val)\nexcept ValueError:\n    try:\n        # Is it a float?\n        val = float(val)\n        return uniform(0, val)\n```\n\nso the `ValueError` that `randint()` raises for an empty range is taken to mean that the input is not an integer, and the input is then handled as a float. Keeping only the `int()` call inside the `try` block makes `python -m random N` behave like `python -m random --integer N` for every integer.\n\n### CPython versions tested on:\n\n3.14, 3.15, CPython main branch\n\n### Operating systems tested on:\n\nLinux\n\n\n<!-- gh-linked-prs -->\n### Linked PRs\n* gh-161453\n* gh-161942\n* gh-161943\n<!-- /gh-linked-prs -->",
+      "split": "development"
+    },
+    {
+      "id": "ipaddress-hosts-iterator",
+      "fix_commit": "060118ae918937d88760f384d0b0edf3f5251876",
+      "issue": "gh-141497",
+      "category": "api-contract",
+      "capabilities": [
+        "return-type"
+      ],
+      "statement": "Incomplete return type for ipaddress.IPv4Network.hosts()\n\n# Documentation\n\n(And also for ipaddress.IPv6Network.hosts())\n\nIn https://docs.python.org/3/library/ipaddress.html#ipaddress.IPv4Network.hosts and https://docs.python.org/3/library/ipaddress.html#ipaddress.IPv6Network.hosts the `hosts()` method is documented as returning an iterator, when in reality it can return an iterator _or a list_.\n\nThis extra return possibilty can be seen in https://github.com/python/cpython/blob/781cc68c3c814e46e6a74c3a6a32e0f9f8f7eb11/Lib/ipaddress.py#L1549 and https://github.com/python/cpython/blob/781cc68c3c814e46e6a74c3a6a32e0f9f8f7eb11/Lib/ipaddress.py#L2340\nand was introduced in 2020 in https://github.com/python/cpython/commit/8e9c47a947954c997d4b725f4551d50a1d896722, but was fixed only recently in typeshed: https://github.com/python/typeshed/commit/c0fed911d64e483e89dc2190aad057f93fc431d3\n\n<!-- gh-linked-prs -->\n### Linked PRs\n* gh-141547\n* gh-141673\n* gh-141695\n<!-- /gh-linked-prs -->",
+      "split": "development"
+    },
+    {
+      "id": "weakset-forbid-copy",
+      "fix_commit": "5f183dcc95ed4b5f69923dda486604532391a59f",
+      "issue": "gh-162802",
+      "category": "api-contract",
+      "capabilities": [
+        "object-protocol"
+      ],
+      "statement": "copy.copy() and copy.deepcopy() of weakref.WeakSet create broken copies\n\n# Bug report\n\n`WeakSet.__reduce__()` returns the instance `__dict__` as its state. That dict holds the internal attributes, including `data` (the set of weak references) and `_remove` (the callback closure bound to the original set). `copy` uses the same reduction, so copies end up with the original's internal state.\n\n`copy.copy()` creates a set that shares `data` with the original:\n\n```pycon\n>>> import copy, weakref\n>>> class A: pass\n...\n>>> a, b = A(), A()\n>>> s = weakref.WeakSet([a])\n>>> c = copy.copy(s)\n>>> c.add(b)\n>>> len(s)\n2\n```\n\n`copy.deepcopy()` creates a new `data` set, but it holds the same weak reference objects, whose callbacks remove items from the original set, and it shares `_remove` with the original. Dead references therefore are never removed from the copy:\n\n```pycon\n>>> s = weakref.WeakSet([a])\n>>> d = copy.deepcopy(s)\n>>> del a\n>>> len(s), len(d), list(d)\n(0, 1, [])\n```\n\nItems added to the copy later also get the original's callback.\n\nThis is a long-standing problem: earlier versions also returned the instance `__dict__` with the same internal attributes. Pickling a `WeakSet` always fails (`TypeError: cannot pickle 'weakref.ReferenceType' object`) for the same reason.\n\nIn 3.16, this was fixed as part of gh-74876, which added support for copying and pickling weak references and weak containers. That is a significant new feature, so it cannot be backported.\n\nFor 3.14 and 3.15, there are two options:\n\n1. Forbid copying: make `copy.copy()` and `copy.deepcopy()` of `WeakSet` raise `TypeError`, as pickling already does. The `WeakSet.copy()` method works correctly and can be used instead.\n2. Fix copying: define `__copy__()` and `__deepcopy__()` that create correct copies. But that means implementing the 3.16 semantics of copying weak containers in a bugfix release, which is a new feature.\n\nSo I propose the first option.\n\n\n<!-- gh-linked-prs -->\n### Linked PRs\n* gh-162803\n* gh-163479\n<!-- /gh-linked-prs -->",
+      "split": "development"
+    },
+    {
+      "id": "hmac-copy-attributes",
+      "fix_commit": "77ad3d59c2c920dd3c0408139cb9be9cab430ce3",
+      "issue": "gh-142451",
+      "category": "state-management",
+      "capabilities": [
+        "object-copying"
+      ],
+      "statement": "HMAC.copy() does not correctly copy its attributes\n\n# Crash report\n\n### What happened?\n\n```python\nimport hmac\nimport hashlib\n\nh = hmac.HMAC(b'key', digestmod=hashlib.sha256)\nh_copy = h.copy()\nprint(h_copy.name)\n```\n\n```\npython: ../Modules/_hashopenssl.c:610: const char *get_asn1_utf8name_by_nid(int): Assertion `ERR_peek_last_error() != 0' failed\n```\n\n\n### CPython versions tested on:\n\nCPython main branch\n\n### Operating systems tested on:\n\nLinux\n\n### Output from running 'python -VV' on the command line:\n\n_No response_\n\n<!-- gh-linked-prs -->\n### Linked PRs\n* gh-142510\n* gh-142698\n* gh-142701\n<!-- /gh-linked-prs -->",
+      "split": "development"
+    },
+    {
+      "id": "dataclasses-frozen-closure-cells",
+      "fix_commit": "942d3024b399425c53d60c86f456a274522ac58f",
+      "issue": "gh-105936",
+      "category": "state-management",
+      "capabilities": [
+        "metaprogramming"
+      ],
+      "statement": "dataclasses: frozen dataclasses with slots' `__setattr__` and `__delattr__` does not work.\n\n# Bug report\n\nThe check in frozen dataclasses' `__setattr__` and `__delattr__` does not work when `slots=True`:\n\n```\n@dataclass(frozen=True, slots=True)\nclass C:\n    i: int\n\nC(10).j = 5\n```\ncrashes with\n```\nTraceback (most recent call last):\n  File \"<stdin>\", line 1, in <module>\n  File \"<string>\", line 5, in __setattr__\nTypeError: super(type, obj): obj must be an instance or subtype of type\n```\ninstead of raising a FrozenInstanceError.\n\nLikewise,\n\n```\n@dataclass(frozen=True, slots=True)\nclass C:\n    i: int\n\nclass D(C):\n    pass\n\nD(10).j = 5\n```\n\ncrashes with the same error instead of working.\n\n\n<!-- gh-linked-prs -->\n### Linked PRs\n* gh-105937\n* gh-144021\n* gh-148469\n* gh-148476\n<!-- /gh-linked-prs -->",
+      "split": "held-out"
+    },
+    {
+      "id": "configparser-unnamed-section-mapping",
+      "fix_commit": "45da8f081de7f38bb30e08e9d5f59d29d8e529eb",
+      "issue": "gh-136282",
+      "category": "state-management",
+      "capabilities": [
+        "mapping-protocol"
+      ],
+      "statement": "configparser: create unnamed section with mapping protocol access\n\n# Feature or enhancement\n\n### Current state (3.14):\n\nSince [gh-123077](https://github.com/python/cpython/pull/123077) (CPython 3.14), it is possible to create an unnamed section with `configparser`:\n\n```py\n>>> cfg1 = configparser.ConfigParser(allow_unnamed_section=True)\n>>> cfg1.add_section(configparser.UNNAMED_SECTION)\n>>> cfg1.set(configparser.UNNAMED_SECTION, \"foo\", \"bar\")\n>>> cfg1.write(fobj1)\n```\n\nThis gives the following output file:\n```\nfoo = bar\n\n```\n\nHowever, the mapping protocol access is not supported:\n\n```py\n>>> cfg2 = configparser.ConfigParser(allow_unnamed_section=True)\n>>> cfg2[configparser.UNNAMED_SECTION] = {\"foo\": \"bar\"}\n>>> cfg2.write(fobj2)\n```\n\nGives the following output file:\n```\n[<UNNAMED_SECTION>]\nfoo = bar\n\n\n```\n\n### Proposal:\n\nImplement the mapping protocol for access of the unnamed section in configparser.\n\n\n### Has this already been discussed elsewhere?\n\nThis is a minor feature, which does not need previous discussion elsewhere\n\n### Links to previous discussion of this feature:\n\n_No response_\n\n<!-- gh-linked-prs -->\n### Linked PRs\n* gh-136313\n* gh-142978\n<!-- /gh-linked-prs -->",
+      "split": "development"
+    },
+    {
+      "id": "hashlib-file-digest-position",
+      "fix_commit": "36b5bb8fd6875788056d14c9c5d2aace3c9f993f",
+      "issue": "gh-155419",
+      "category": "state-management",
+      "capabilities": [
+        "io-state"
+      ],
+      "statement": "`hashlib.file_digest` does not honor current position for `io.BytesIO` inputs\n\n# Bug report\n\n### Bug description:\n\n`hashlib.file_digest()` takes a `getbuffer()` fast path that hashes the entire buffer regardless of `tell()`, so the same bytes at the same position give a different digest for `io.BytesIO` than for a real binary file.\n\nWe never had tests to exercise that behavior and we never got report about it. I want to sync the merges of all PRs at once so that the behavior is fixed simultaneously before the next release.\n\ncc @gpshead @hugovk \n\n### CPython versions tested on:\n\nCPython main branch\n\n### Operating systems tested on:\n\n_No response_\n\n<!-- gh-linked-prs -->\n### Linked PRs\n* gh-155422\n* gh-163081\n* gh-163149\n<!-- /gh-linked-prs -->",
+      "split": "development"
+    },
+    {
+      "id": "cookiejar-expired-undotted-domain",
+      "fix_commit": "5df0979d383175a3fdf0d17167e87937a6d29f70",
+      "issue": "gh-108931",
+      "category": "state-management",
+      "capabilities": [
+        "protocol-knowledge"
+      ],
+      "statement": "`CookieJar.extract_cookies()` does not clear expired cookies set with a domain\n\n# Bug report\n\n### Bug description:\n\nSUMMARY: `http.cookiejar.CookieJar` does not delete expired cookies with a domain unless the domain name has a leading period.\n\nDETAILS: If `CookieJar.set_cookie()` is given a cookie that specifies a domain, then when `CookieJar.extract_cookies()` is called with a response that tries to expire the cookie, the cookie will not be removed, since `CookieJar._cookie_from_cookie_tuple()` is prepending a period to the domain name and only attempting to clear a cookie with a domain with a leading period. [RFC 6265 Section 4.1.2.3](https://datatracker.ietf.org/doc/html/rfc6265#section-4.1.2.3) says, \"a leading %x2E (\".\"), if present, is ignored,\" but that `http.cookiejar` code is not correctly ignoring it. I think the simplest fix is for `CookieJar._cookie_from_cookie_tuple()` to call `self.clear()` twice, once with a domain with a leading period and once without a leading period.\n\nHere's an example using `httpx`:\n```python\nimport asyncio\nimport httpx\nfrom aiohttp import web\n\nCOOKIE = 'TestCookie'\nDOMAIN = 'localhost'\nPORT = 8088\n\nasync def handler(request):\n    rsp = web.Response(text='OK')\n    rsp.del_cookie(COOKIE, domain=DOMAIN)\n    return rsp\n\nasync def server():\n    server = web.Server(handler)\n    runner = web.ServerRunner(server)\n    await runner.setup()\n    site = web.TCPSite(runner, DOMAIN, PORT)\n    await site.start()\n\nasync def httpx_client():\n    async with httpx.AsyncClient(timeout=100_000) as client:\n        client.cookies.set(COOKIE, 'deprecated', domain=DOMAIN)\n        print(client.cookies.jar)\n        await client.get(f'http://{DOMAIN}:{PORT}')\n        print(client.cookies.jar)\n\nasync def main():\n    await server()\n    await httpx_client()\n\nasyncio.run(main())\n```\n\nHere's an example using only standard library modules:\n```python\nimport email.message\nimport urllib.request, urllib.response\nfrom http.cookiejar import Cookie, CookieJar\n\nCOOKIE = 'TestCookie'\nDOMAIN = 'localhost'\nPORT = 8088\n\njar = CookieJar()\n[issue text truncated]",
+      "split": "held-out"
+    },
+    {
+      "id": "mailbox-babyl-visible-headers",
+      "fix_commit": "5924fd4d711e7157ec409044a4ff5e98ebf81b39",
+      "issue": "gh-157880",
+      "category": "state-management",
+      "capabilities": [
+        "serialization"
+      ],
+      "statement": "mailbox.Babyl never writes the visible headers of a BabylMessage\n\n# Bug report\n\n### Bug description:\n\n`Babyl._install_message()` flattens the visible headers of a `BabylMessage` into a `BytesIO` and then reads it back line by line, but never rewinds the buffer first. The first `readline()` returns `b''`, so neither the visible headers nor the blank line after them are written.\n\nReading the message back then fails with AssertionError, because `get_message()` consumes the body as visible headers and runs past the end of the message:\n\n```python\nimport mailbox\nmbox = mailbox.Babyl('test.babyl')\nmsg = mailbox.BabylMessage()\nmsg['Subject'] = 'Test subject'\nmsg.set_payload('Test body')\nmsg.update_visible()\nkey = mbox.add(msg)\nmbox.get(key)\n```\n\nThe message section written to `test.babyl` contains `*** EOOH ***\\nTest body\\n\\x1f` where `*** EOOH ***\\nSubject: Test subject\\n\\nTest body\\n\\x1f` was expected. `get_bytes()` fails the same way, and so does a `BabylMessage` with no visible headers at all, since the blank line is missing too. \n\n\n### CPython versions tested on:\n\nCPython main branch\n\n### Operating systems tested on:\n\nmacOS\n\n<!-- gh-linked-prs -->\n### Linked PRs\n* gh-157881\n* gh-160276\n* gh-160277\n<!-- /gh-linked-prs -->",
+      "split": "development"
+    },
+    {
+      "id": "statistics-stdev-infinite",
+      "fix_commit": "8a67e3c2b0fb1c15fee1c7b0fe7e73b80b5467f8",
+      "issue": "gh-140938",
+      "category": "error-handling",
+      "capabilities": [
+        "numeric-reasoning"
+      ],
+      "statement": "`statistics.stdev()` raises `AttributeError` when data contains infinity\n\n# Bug report\n\n### Bug description:\n\n`statistics.stdev()` crashes when processing data containing `inf`, while `statistics.variance()` handles the same input correctly. This violates the invariant `stdev = sqrt(variance)`.\n\n```python\nimport statistics\n\ndata = [1.0, 2.0, float('inf'), 4.0, 5.0]\n\n# Works fine\nprint(statistics.variance(data))  # Returns: inf\n\n# Crashes\nstatistics.stdev(data) # AttributeError: 'float' object has no attribute 'numerator'\n```\n\n```\ninf\nTraceback (most recent call last):\n  File \"/data/src/test.py\", line 9, in <module>\n    statistics.stdev(data) # AttributeError: 'float' object has no attribute 'numerator'\n    ^^^^^^^^^^^^^^^^^^^^^^\n  File \"/home/py312/lib/python3.12/statistics.py\", line 974, in stdev\n    return _float_sqrt_of_frac(mss.numerator, mss.denominator)\n                               ^^^^^^^^^^^^^\nAttributeError: 'float' object has no attribute 'numerator'\n```\n\nExpected: `stdev(data)` should return `inf` (since `sqrt(variance) = sqrt(inf) = inf`)\n\n\n\n### CPython versions tested on:\n\n3.12\n\n### Operating systems tested on:\n\nLinux\n\n<!-- gh-linked-prs -->\n### Linked PRs\n* gh-141531\n* gh-141575\n* gh-141584\n<!-- /gh-linked-prs -->",
+      "split": "development"
+    },
+    {
+      "id": "mimetypes-invalid-utf8",
+      "fix_commit": "709041c34b8bb8d04e63987348ea6f061fb99531",
+      "issue": "gh-117807",
+      "category": "error-handling",
+      "capabilities": [
+        "encoding"
+      ],
+      "statement": "mimetypes raises UnicodeDecodeError when map files are not unicode encoded\n\n# Bug report\n\n### Bug description:\n\nHi, when I use the `mimetypes` module and one of the known `mime.types` files include a non utf-8 encoded comment, the operation fails with `UnicodeDecodeError`:\n\n```pytb\n......\n  File \"/usr/lib/python3.9/urllib/request.py\", line 1506, in open_local_file\n    mtype = mimetypes.guess_type(filename)[0]\n  File \"/usr/lib/python3.9/mimetypes.py\", line 289, in guess_type\n    init()\n  File \"/usr/lib/python3.9/mimetypes.py\", line 362, in init\n    db.read(file)\n  File \"/usr/lib/python3.9/mimetypes.py\", line 204, in read\n    self.readfp(fp, strict)\n  File \"/usr/lib/python3.9/mimetypes.py\", line 215, in readfp\n    line = fp.readline()\n  File \"/usr/lib/python3.9/codecs.py\", line 322, in decode\n    (result, consumed) = self._buffer_decode(data, self.errors, final)\nUnicodeDecodeError: 'utf-8' codec can't decode byte 0x83 in position 168: invalid start byte\n```\n\nThe same can be forced with:\n```python\nimport mimetypes\nmimetypes.init(files=[\"mimefile\"]) \n```\nand occurs because the file is opened in text mode expecting unicode encoding: https://github.com/python/cpython/blob/2e098abf95fc50f0d9a747140f8e17c5d8b65bce/Lib/mimetypes.py#L215\n\nI am not sure whether there is a convention for which encoding the `mime.types` file will use, but I feel that at least comments should be allowed in any encoding?\n\n### CPython versions tested on:\n\n3.9, 3.11\n\n### Operating systems tested on:\n\nLinux, Other\n\n<!-- gh-linked-prs -->\n### Linked PRs\n* gh-151216\n* gh-155183\n* gh-155184\n* gh-155185\n<!-- /gh-linked-prs -->",
+      "split": "development"
+    },
+    {
+      "id": "traceback-syntaxerror-notimplemented",
+      "fix_commit": "e75bc5ca2a5cb770ecc8a0fccc52962d5b44ad90",
+      "issue": "gh-152490",
+      "category": "error-handling",
+      "capabilities": [
+        "exception-formatting"
+      ],
+      "statement": "\"raise SyntaxError(NotImplemented)\" exits REPL and IDLE subprocess\n\n# Bug report\n\n### Bug description:\n\nSince Python 3.14, using NotImplemented in a boolean context started to raise TypeError.\nDue to this change, raising SyntaxError (or its subclasses) with argument NotImplemented causes TypeError exception chaining and forces restarting the IDLE Shell. It's not reproducible for other exception types.\n\n\nMRE:\n```python\nraise SyntaxError(NotImplemented)\n```\n\nTraceback:\n```python\nTraceback (most recent call last):\n  File \"C:/Users/benja/AppData/Local/Programs/Python/Python314/example.py\", line 1, in <module>\n    raise SyntaxError(NotImplemented)\nTraceback (most recent call last):\n  File \"C:/Users/benja/AppData/Local/Programs/Python/Python314/example.py\", line 1, in <module>\n    raise SyntaxError(NotImplemented)\nTraceback (most recent call last):\n  File \"C:\\Users\\benja\\AppData\\Local\\Programs\\Python\\Python314\\Lib\\idlelib\\run.py\", line 590, in runcode\n    exec(code, self.locals)\n    ~~~~^^^^^^^^^^^^^^^^^^^\n  File \"C:/Users/benja/AppData/Local/Programs/Python/Python314/example.py\", line 1, in <module>\n    raise SyntaxError(NotImplemented)\nTraceback (most recent call last):\n  File \"C:\\Users\\benja\\AppData\\Local\\Programs\\Python\\Python314\\Lib\\idlelib\\run.py\", line 590, in runcode\n    exec(code, self.locals)\n    ~~~~^^^^^^^^^^^^^^^^^^^\n  File \"C:/Users/benja/AppData/Local/Programs/Python/Python314/example.py\", line 1, in <module>\n    raise SyntaxError(NotImplemented)\nTraceback (most recent call last):\n  File \"C:\\Users\\benja\\AppData\\Local\\Programs\\Python\\Python314\\Lib\\idlelib\\run.py\", line 590, in runcode\n    exec(code, self.locals)\n  File \"C:/Users/benja/AppData/Local/Programs/Python/Python314/example.py\", line 1, in <module>\n    raise SyntaxError(NotImplemented)\n  File \"<string>\", line 0\nSyntaxError: NotImplemented\n\nDuring handling of the above exception, another exception occurred:\n\nTraceback (most recent call last):\n  File \"C:\\Users\\benja\\AppData\\Local\\Programs\\Python\\Python314\\Lib\\idlelib\\run.py\", line 172, in main\n[issue text truncated]",
+      "split": "development"
+    },
+    {
+      "id": "colorize-fileno-oserror",
+      "fix_commit": "8c796889ff85611cc1cfcc93a2793b92579f2662",
+      "issue": "gh-141570",
+      "category": "error-handling",
+      "capabilities": [
+        "io-state"
+      ],
+      "statement": "_colorize.can_colorize() raises when sys.stdout is mod_wsgi logger\n\n# Bug report\n\n### Bug description:\n\nIn Fedora, we've been given [a slightly incomplete reproducer for a problematic Python 3.14 color-related change in argparse](https://bugzilla.redhat.com/show_bug.cgi?id=2414940) that **leads to an exception when Python is used from mod_wsgi**. cc @GrahamDumpleton\n\nApparently the following code is enough to trigger it:\n\n```python\nimport argparse\n\nparser = argparse.ArgumentParser(add_help=False, color=False)\narg = parser.add_argument('-v', '--verbose', help='verbose', action='store_true', default=False)\n```\n\nLooking at https://github.com/GrahamDumpleton/mod_wsgi/issues/890 it seems that mod_wsgi replaces `sys.stdout` with a  custom object that raises `OSError` on `.fileno()`:\n\nhttps://github.com/GrahamDumpleton/mod_wsgi/blob/8460dbfcd5c7108892b3cde9fab7cbc1caa27886/src/server/wsgi_logger.c#L434-L440\n\nThe relevant code in `_colorize.can_colorize()` does not expect `OSError` -- it only expects a more specific `io.UnsupportedOperation`:\n\nhttps://github.com/python/cpython/blob/a2442fda6e04d2b7c34490e44000f4dd12daf962/Lib/_colorize.py#L313-L316\n\nI don't know if raising `OSError` from `.fileno()` in mod_wsgi is OK or not, yet perhaps `_colorize.can_colorize()`  should be more robust and expect either `OSError` or outright `Exception`. WDYT?\n\n### CPython versions tested on:\n\n3.14\n\n### Operating systems tested on:\n\nLinux\n\n<!-- gh-linked-prs -->\n### Linked PRs\n* gh-141716\n* gh-141747\n* gh-141748\n<!-- /gh-linked-prs -->",
+      "split": "development"
+    },
+    {
+      "id": "netrc-empty-quoted-token",
+      "fix_commit": "a2d0545f36c77f30ae0e3cafa605b35586ea29f0",
+      "issue": "gh-155468",
+      "category": "error-handling",
+      "capabilities": [
+        "tokenizing"
+      ],
+      "statement": "netrc treats empty quoted tokens as end-of-file\n\n### Bug description\n\n`netrc` does not distinguish an empty quoted token (`\"\"`) from end-of-file. When an empty token appears where a top-level or follower token is expected, parsing stops successfully and silently ignores the remaining content. It should raise `netrc.NetrcParseError` instead.\n\n### Reproduction code\n\n```python\nimport netrc\nimport tempfile\nfrom pathlib import Path\n\nwith tempfile.TemporaryDirectory() as directory:\n    path = Path(directory) / \"test.netrc\"\n    path.write_text(\n        '\"\" invalid\\n'\n        'machine example.com login alice password secret\\n',\n        encoding=\"utf-8\",\n    )\n\n    parsed = netrc.netrc(path)\n    print(parsed.hosts)  \n```\n\n\n### CPython versions tested on:\n\nCPython main branch\n\n### Operating systems tested on:\n\n_No response_\n\n<!-- gh-linked-prs -->\n### Linked PRs\n* gh-155471\n* gh-156464\n* gh-156468\n* gh-156469\n<!-- /gh-linked-prs -->",
+      "split": "held-out"
+    },
+    {
+      "id": "random-binomialvariate-zero-division",
+      "fix_commit": "64bccca752e62cc478a9d746f97169c55e24682b",
+      "issue": "gh-154001",
+      "category": "error-handling",
+      "capabilities": [
+        "numeric-reasoning"
+      ],
+      "statement": "`random.binomialvariate()` can raise `ZeroDivisionError` when `random()` returns `0.0`\n\n# Bug report\n\n### Bug description:\n\n`random.binomialvariate()` can raise `ZeroDivisionError` when `random()` returns `0.0` in one of the paths.\n\n```python\n            # Lib/random.py\n            u = random()\n            u -= 0.5\n            us = 0.5 - _fabs(u)\n            k = _floor((2.0 * a / us + b) * u + c) # <-- division by `us` which can be zero\n```\n\nRepro with a mock that forces `random()` to return zero:\n```python\nimport random\nfrom unittest.mock import patch\n\nwith patch.object(random.Random, \"random\", side_effect=[0.0, 0.5, 0.5]):\n    random.binomialvariate(100, 0.25)\n\n#    k = _floor((2.0 * a / us + b) * u + c)\n#                ~~~~~~~~^~~~\n# ZeroDivisionError: division by zero\n```\n\n\nFrom what I've seen, it looks like the chance of `random` returning zero is about `1 in 2^53`... But still, zero is a valid result and custom generators may return it more often.\n\n### CPython versions tested on:\n\n3.12, 3.13, 3.14, 3.15\n\n### Operating systems tested on:\n\nmacOS\n\n<!-- gh-linked-prs -->\n### Linked PRs\n* gh-154004\n* gh-154050\n* gh-154051\n* gh-154052\n<!-- /gh-linked-prs -->",
+      "split": "development"
+    },
+    {
+      "id": "robotparser-non-decimal-digits",
+      "fix_commit": "1b060a65467d62d6ed89a67ba5524f004fcef709",
+      "issue": "gh-153404",
+      "category": "error-handling",
+      "capabilities": [
+        "parsing"
+      ],
+      "statement": "urllib.robotparser raises ValueError for a non-decimal digit in Crawl-delay or Request-rate\n\n# Bug report\n\n### Bug description:\n\n`urllib.robotparser.RobotFileParser.parse()` raises a bare `ValueError` and aborts parsing of the entire `robots.txt` file when a `Crawl-delay` or `Request-rate` directive has a value written with a non-decimal Unicode digit.\n\n```python\nfrom urllib.robotparser import RobotFileParser\nrp = RobotFileParser()\nrp.parse([\"User-agent: *\", \"Crawl-delay: \u00b2\"])   # U+00B2 SUPERSCRIPT TWO\n```\n\nActual:\n\n```\nValueError: invalid literal for int() with base 10: '\u00b2'\n```\n\n`Request-rate: \u00b2/5` fails the same way.\n\nExpected: the malformed directive is silently ignored, like every other malformed line in a `robots.txt` file. `Allow` and `Disallow` already do `try/except ValueError: pass`, and an invalid value such as `Crawl-delay: pears` or `Request-rate: 9/banana` is already ignored (there are existing tests for those). One bad value should not abort parsing of the whole file.\n\nRoot cause: `parse()` guards the `int()` conversion with `str.isdigit()`, but `str.isdigit()` returns True for non-decimal Unicode digits (superscripts, subscripts, circled digits, ...) that `int()` then rejects. `str.isdecimal()` is the predicate that matches the decimal digits `int()` accepts.\n\nTested on 3.13, 3.14, and main.\n\n\n### CPython versions tested on:\n\n3.13, 3.14, CPython main branch\n\n### Operating systems tested on:\n\nmacOS\n\n<!-- gh-linked-prs -->\n### Linked PRs\n* gh-153405\n* gh-153830\n* gh-153831\n* gh-153832\n<!-- /gh-linked-prs -->",
+      "split": "held-out"
+    },
+    {
+      "id": "http-client-conflicting-content-length",
+      "fix_commit": "03cc8bb1ea4d62d069124cebba437e2c7145021c",
+      "issue": "gh-163335",
+      "category": "integration",
+      "capabilities": [
+        "protocol-knowledge"
+      ],
+      "statement": "http.client handles responses with conflicting Content-Lengths, enabling response splitting\n\n@aoto-tech reported that when an HTTP server response includes multiple `Content-Length` headers, `http.client` arbitrarily chooses one to accept. This can enable response splitting attacks if the client is behind a proxy or similar.\n\nThis is CVE-2026-147483.\n\n<!-- gh-linked-prs -->\n### Linked PRs\n* gh-163346\n* gh-163468\n* gh-163469\n* gh-163470\n* gh-163471\n* gh-163473\n<!-- /gh-linked-prs -->",
+      "split": "development"
+    },
+    {
+      "id": "http-client-validate-lengths",
+      "fix_commit": "5398a0bf10293ffba423a69a9448d004cdb181d5",
+      "issue": "gh-150751",
+      "category": "integration",
+      "capabilities": [
+        "protocol-knowledge"
+      ],
+      "statement": "http.client accepts Content-Length and chunk-size values that RFC 9112 forbids\n\n`http.client` derives the response body framing from `int()` of the `Content-Length` header and the chunked `chunk-size` line:\n\n- `HTTPResponse.begin`: `self.length = int(length)`\n- `HTTPResponse._read_next_chunk_size`: `return int(line, 16)`\n\nRFC 9112 defines `Content-Length = 1*DIGIT` and `chunk-size = 1*HEXDIG`, but `int()` is more permissive: it accepts a leading `+`/`-`, underscores, surrounding whitespace and, in base 16, an `0x` prefix and non-ASCII digits. So values like `Content-Length: +5` / `5_0` and chunk sizes `-5`, `+5`, `0x5`, `1_f` are accepted and used to frame the body, while an RFC-compliant front end would reject them or frame the message differently (CWE-444).\n\nReproducer:\n\n```python\nimport http.client, io\nclass S:\n    def __init__(s, d): s.f = io.BytesIO(d)\n    def makefile(s, *a, **k): return s.f\ndef parse(raw):\n    r = http.client.HTTPResponse(S(raw)); r.begin(); return r\nraw = b'HTTP/1.1 200 OK\\r\\nTransfer-Encoding: chunked\\r\\n\\r\\n+5\\r\\nHELLO\\r\\n0\\r\\n\\r\\n'\nprint(parse(raw).read())            # b'HELLO' -- '+5' is not a HEXDIG\nraw = b'HTTP/1.1 200 OK\\r\\nContent-Length: 5_0\\r\\n\\r\\n' + b'A'*50\nprint(parse(raw).length)            # 50 -- '5_0' is not 1*DIGIT\n```\n\nThe body-framing tokens should be validated against the grammar before being passed to `int()`.\n\n<!-- gh-linked-prs -->\n### Linked PRs\n* gh-150752\n* gh-159020\n* gh-159021\n* gh-159156\n* gh-160770\n* gh-160771\n* gh-160772\n<!-- /gh-linked-prs -->",
+      "split": "held-out"
+    },
+    {
+      "id": "http-cookies-js-output-utf8",
+      "fix_commit": "4f17f6e04534d93fbd23862f9f290d3a281ab30b",
+      "issue": "gh-149144",
+      "category": "integration",
+      "capabilities": [
+        "javascript-interop"
+      ],
+      "statement": "CVE-2026-6019 fix does not handle non-ascii chars correctly\n\n# Bug report\n\n### Bug description:\n\nhttps://github.com/python/cpython/commit/76b3923d688c0efc580658476c5f525ec8735104\n\nfound by AI/Dirk Mueller at SUSE\n\n### 4. Regression in `http.cookies`\nThe fix for XSS in `http.cookies.BaseCookie.js_output` uses `atob()`\nin JavaScript to decode a UTF-8 encoded Base64 string. Since `atob()`\nreturns a binary string (interpreting bytes as Latin-1), this will\ncorrupt any cookies containing non-ASCII UTF-8 characters, as the browser\nwill not correctly decode the multi-byte sequences.\n\n\nI think this is a valid finding. Basically the base64 conversion part does not correctly convert utf-8 then into latin1.\n\n### CPython versions tested on:\n\n3.12\n\n### Operating systems tested on:\n\nLinux\n\n<!-- gh-linked-prs -->\n### Linked PRs\n* gh-149157\n* gh-149846\n* gh-149849\n* gh-150949\n<!-- /gh-linked-prs -->",
+      "split": "development"
+    },
+    {
+      "id": "html-parser-attribute-entities",
+      "fix_commit": "3937c78e36648193ec0e91ca1d10b39680d7c657",
+      "issue": "gh-69426",
+      "category": "integration",
+      "capabilities": [
+        "parsing"
+      ],
+      "statement": "HTMLParser handle_starttag replaces entity references in attribute value even without semicolon\n\nBPO | [25239](https://bugs.python.org/issue25239)\n--- | :---\nNosy | @ezio-melotti\nFiles | <li>[parserentity.py](https://bugs.python.org/file40588/parserentity.py \"Uploaded as text/plain at 2015-09-26.16:46:38 by frogcoder\"): an example of the example described</li>\n\n<sup>*Note: these values reflect the state of the issue at the time it was migrated and might not reflect the current state.*</sup>\n\n<details><summary>Show more details</summary><p>\n\nGitHub fields:\n```python\nassignee = 'https://github.com/ezio-melotti'\nclosed_at = None\ncreated_at = <Date 2015-09-26.16:46:39.294>\nlabels = ['type-bug', 'library']\ntitle = 'HTMLParser handle_starttag replaces entity references in attribute value even without semicolon'\nupdated_at = <Date 2015-09-26.17:06:12.433>\nuser = 'https://bugs.python.org/frogcoder'\n```\n\nbugs.python.org fields:\n```python\nactivity = <Date 2015-09-26.17:06:12.433>\nactor = 'ezio.melotti'\nassignee = 'ezio.melotti'\nclosed = False\nclosed_date = None\ncloser = None\ncomponents = ['Library (Lib)']\ncreation = <Date 2015-09-26.16:46:39.294>\ncreator = 'frogcoder'\ndependencies = []\nfiles = ['40588']\nhgrepos = []\nissue_num = 25239\nkeywords = []\nmessage_count = 2.0\nmessages = ['251654', '251657']\nnosy_count = 2.0\nnosy_names = ['ezio.melotti', 'frogcoder']\npr_nums = []\npriority = 'normal'\nresolution = None\nstage = 'test needed'\nstatus = 'open'\nsuperseder = None\ntype = 'behavior'\nurl = 'https://bugs.python.org/issue25239'\nversions = ['Python 2.7', 'Python 3.4', 'Python 3.5', 'Python 3.6']\n```\n\n</p></details>\n\n\n<!-- gh-linked-prs -->\n### Linked PRs\n* gh-95215\n* gh-133586\n* gh-133704\n<!-- /gh-linked-prs -->",
+      "split": "development"
+    },
+    {
+      "id": "imaplib-starttls-buffered-plaintext",
+      "fix_commit": "823087b4f5df6f6e6bf70bfd231fb5c5ecfc40b7",
+      "issue": "gh-160369",
+      "category": "integration",
+      "capabilities": [
+        "protocol-knowledge"
+      ],
+      "statement": "Reject buffered plaintext after IMAP STARTTLS\n\n<!-- gh-linked-prs -->\n### Linked PRs\n* gh-160370\n* gh-161757\n* gh-161758\n* gh-161759\n* gh-161760\n* gh-161761\n<!-- /gh-linked-prs -->",
+      "split": "development"
+    },
+    {
+      "id": "configparser-clear-linear",
+      "fix_commit": "78b7068852b42b10e20457174b8da42742488a3b",
+      "issue": "gh-161108",
+      "category": "performance-correctness",
+      "capabilities": [
+        "complexity"
+      ],
+      "statement": "`configparser` `clear()` on a section or parser takes quadratic time\n\n# Bug report\n\n### Bug description:\n\n`SectionProxy` and `RawConfigParser` inherit `clear()` from `MutableMapping`, which calls `popitem()` once per entry. Each `popitem()` call copies all remaining keys (`SectionProxy.__iter__()` builds the merged option list, `RawConfigParser.popitem()` calls `sections()`), so clearing a section or the parser takes quadratic time.\n\n```python\nimport configparser, time\ncp = configparser.RawConfigParser()\ncp.read_string(\"[s]\\n\" + \"\".join(f\"k{i} = v\\n\" for i in range(20000)))\nt = time.perf_counter(); cp[\"s\"].clear(); print(time.perf_counter() - t)\n```\n\nThis takes several seconds for 20000 options and four times as long with twice as many; `parser.clear()` with many sections behaves the same way. `parser.clear()` dates from gh-61024.\n\n### CPython versions tested on:\n\nCPython main branch\n\n### Operating systems tested on:\n\nLinux\n\n\n<!-- gh-linked-prs -->\n### Linked PRs\n* gh-161109\n* gh-161133\n* gh-161134\n<!-- /gh-linked-prs -->",
+      "split": "development"
+    },
+    {
+      "id": "robotparser-add-entry-linear",
+      "fix_commit": "78dec8d954bd5311bcefd6cae97cfb9fd3dc8cd1",
+      "issue": "gh-162282",
+      "category": "performance-correctness",
+      "capabilities": [
+        "complexity"
+      ],
+      "statement": "urllib.robotparser.RobotFileParser.parse() is quadratic in repeated identical \"User-agent:\" lines\n\n`urllib.robotparser.RobotFileParser.parse()` scales as O(N\u00b2) in the number of identical `User-agent:` lines inside a single group. When a `robots.txt` has N `User-agent:` lines with no intervening `Allow:` or `Disallow:`, the parser accumulates one `Entry` whose `useragents` list ends up with N duplicates. `_add_entry` then walks that list and from the second iteration on calls `merge_entries(self.groups[agent], entry)`; `merge_entries` is itself O(N) because it rebuilds `useragents` from the other entry's set. The product is O(N\u00b2).\n\nReproducer:\n\n```python\nimport time\nfrom urllib.robotparser import RobotFileParser\n\nfor n in (10_000, 20_000):\n    body = (\"User-agent: evil\\n\" * n) + \"Disallow: /\\n\"\n    rp = RobotFileParser()\n    t0 = time.perf_counter()\n    rp.parse(body.splitlines())\n    print(n, round(time.perf_counter() - t0, 2))\n```\n\nOn Python 3.14.6 / M-series arm64:\n\n- 10 000 lines \u2192 2.65 s\n- 20 000 lines \u2192 10.48 s\n- the ratio `dt / n\u00b2` is constant at ~27 ns, confirming pure quadratic\n\nA minimal fix is to deduplicate inside `_add_entry` so a given agent is registered at most once per call. For every input shape except \"same agent repeated within one entry\" the change is a no-op; for that shape it removes the redundant self-merges that caused the quadratic.\n\nWill post a PR.\n\n\n<!-- gh-linked-prs -->\n### Linked PRs\n* gh-162283\n* gh-162442\n* gh-162446\n* gh-162447\n* gh-162449\n* gh-162450\n<!-- /gh-linked-prs -->",
+      "split": "held-out"
+    },
+    {
+      "id": "plistlib-struct-cache",
+      "fix_commit": "36305946e9ef012ed5576e9f632f66d14973436b",
+      "issue": "gh-161106",
+      "category": "performance-correctness",
+      "capabilities": [
+        "resource-use"
+      ],
+      "statement": "`plistlib` binary writer leaves large formats in the `struct` cache\n\n# Bug report\n\n### Bug description:\n\nThe binary plist writer builds its `struct` formats for the object references of every array and dict, and for the offset table, as one format code per item (`'>' + code * n`). The `struct` module caches compiled formats, and a format with one code per item compiles to about 33 bytes per item, so after `plistlib.dumps()` returns, memory proportional to the largest containers written stays allocated in the cache (up to 100 such formats).\n\n```python\nimport plistlib, struct, tracemalloc\n\ntracemalloc.start()\nfor i in range(40):\n    plistlib.dumps([True] * (250_000 - i), fmt=plistlib.FMT_BINARY)\nprint(tracemalloc.get_traced_memory()[0])  # ~330 MB\nstruct._clearcache()\nprint(tracemalloc.get_traced_memory()[0])  # < 1 kB\n```\n\nThe reader already uses repeat-count formats (`f'>{n}{code}'`, gh-86269), which compile to a constant size; the writer should do the same. The output bytes are unchanged.\n\n### CPython versions tested on:\n\nCPython main branch\n\n### Operating systems tested on:\n\nLinux\n\n\n<!-- gh-linked-prs -->\n### Linked PRs\n* gh-161107\n* gh-161137\n* gh-161138\n<!-- /gh-linked-prs -->",
+      "split": "development"
+    }
+  ]
+}

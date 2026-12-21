@@ -1,0 +1,42 @@
+diff --git a/Lib/fractions.py b/Lib/fractions.py
+index ef296fd6..aeae91ee 100644
+--- a/Lib/fractions.py
++++ b/Lib/fractions.py
+@@ -168,9 +168,9 @@ _FLOAT_FORMAT_SPECIFICATION_MATCHER = re.compile(r"""
+     # A '0' that's *not* followed by another digit is parsed as a minimum width
+     # rather than a zeropad flag.
+     (?P<zeropad>0(?=[0-9]))?
+-    (?P<minimumwidth>0|[1-9][0-9]*)?
++    (?P<minimumwidth>[0-9]+)?
+     (?P<thousands_sep>[,_])?
+-    (?:\.(?P<precision>0|[1-9][0-9]*))?
++    (?:\.(?P<precision>[0-9]+))?
+     (?P<presentation_type>[eEfFgG%])
+ """, re.DOTALL | re.VERBOSE).fullmatch
+ 
+diff --git a/Lib/test/test_fractions.py b/Lib/test/test_fractions.py
+index 50020cd8..1875a2f5 100644
+--- a/Lib/test/test_fractions.py
++++ b/Lib/test/test_fractions.py
+@@ -1515,6 +1515,8 @@ class FractionTest(unittest.TestCase):
+             (F(51, 1000), '.1f', '0.1'),
+             (F(149, 1000), '.1f', '0.1'),
+             (F(151, 1000), '.1f', '0.2'),
++            (F(22, 7), '.02f', '3.14'),  # issue gh-130662
++            (F(22, 7), '005.02f', '03.14'),
+         ]
+         for fraction, spec, expected in testcases:
+             with self.subTest(fraction=fraction, spec=spec):
+@@ -1613,12 +1615,6 @@ class FractionTest(unittest.TestCase):
+             '=010%',
+             '>00.2f',
+             '>00f',
+-            # Too many zeros - minimum width should not have leading zeros
+-            '006f',
+-            # Leading zeros in precision
+-            '.010f',
+-            '.02f',
+-            '.000f',
+             # Missing precision
+             '.e',
+             '.f',

@@ -1,0 +1,59 @@
+{
+  "capabilities": [
+    "localization",
+    "numeric-reasoning"
+  ],
+  "category": "localized-bug",
+  "checker": "historical-tests-v1",
+  "difficulty": "medium",
+  "difficulty_metrics": {
+    "changed_source_lines": 17,
+    "source_hunks": 1,
+    "workspace_source_files": 1
+  },
+  "editable": [
+    "src/reprlib.py"
+  ],
+  "hidden": {
+    "expected.json": "b0f7965a74009d7e38976282c8e2dbd9d1982ea263c7ef38150fa960731bc8df",
+    "reference.patch": "34a5a43198d9be7f0da94316603d89546cb518336e1b29abd545fcdffe95a78e",
+    "test_reprlib.py": "1fdd9ce42fde8c455a0c78a2a236192b0a478c7b5e5f9dd091f63b80b8486d6d"
+  },
+  "hidden_tests": "test_reprlib.py",
+  "id": "reprlib-huge-int",
+  "instructions": {
+    "note": "Recorded from the source revision; none means the repository had no agent instruction files at that commit.",
+    "repository_local": []
+  },
+  "modules": [
+    "reprlib"
+  ],
+  "provenance": {
+    "branch": "3.14",
+    "fix_commit": "3cdb659a0cbf2c67100b172e7ece6b906ea45718",
+    "fix_committed": "2025-06-24T12:02:02Z",
+    "fix_subject": "[3.14] gh-135487: fix `reprlib.Repr.repr_int` when given very large integers (GH-135506) (#135887)",
+    "fixed": {
+      "src/reprlib.py": "b04872e10d76252e44eae50cc785eb0fe478491afc4d7f0825a93f82b2eaba5f"
+    },
+    "issue": "gh-135487",
+    "license": "PSF-2.0 (see ../LICENSE)",
+    "source_commit": "961dd80e0ee7e068132a196d8afe7a4dd8e16dbf",
+    "source_repository": "https://github.com/python/cpython",
+    "tests": {
+      "fail_to_pass": 1,
+      "pass_to_pass": 30,
+      "visible_passing": 31
+    }
+  },
+  "schema_version": 1,
+  "source_root": "src",
+  "split": "development",
+  "statement": "Using `reprlib.repr` fails for very large numbers\n\n# Bug report\n\n### Bug description:\n\n### The bug\n\n`reprlib.Repr.repr_int` fails if the integer exceeds the string conversion limit (on line 184)\n\nhttps://github.com/python/cpython/blob/6eb6c5dbfb528bd07d77b60fd71fd05d81d45c41/Lib/reprlib.py#L183-L189\n\nThis impacts other parts of the standard library which use `reprlib.Repr`. A [quick code search](https://github.com/search?q=repo%3Apython%2Fcpython+reprlib+language%3APython+NOT+path%3A%2F%5ELib%5C%2Ftest%5C%2F%2F&type=code&l=Python) reveals that this affects/could affect:\n- `pydoc`\n- `bdb`\n- `idlelib` & IDLE (debugger-related things)\n- `asyncio`\n\nSee https://github.com/python/cpython/issues/135487#issuecomment-2971467201 for detailed rationale for why IMHO this is a bug.\n\n### `pydoc` example\n\nGiven the following code (in a file called `temp11.py`),\n```python\na = 1 << 19000\n```\nrunning `pydoc` on it like `python -m pydoc '.\\temp11.py'` gives the following error:\n<details><summary>Stack trace</summary>\n<p>\n<pre><code>Traceback (most recent call last):\n  File \"<frozen runpy>\", line 198, in _run_module_as_main\n  File \"<frozen runpy>\", line 88, in _run_code\n  File \"C:\\Python313\\Lib\\pydoc.py\", line 2846, in <module>\n    cli()\n    ~~~^^\n  File \"C:\\Python313\\Lib\\pydoc.py\", line 2807, in cli\n    help.help(arg, is_cli=True)\n    ~~~~~~~~~^^^^^^^^^^^^^^^^^^\n  File \"C:\\Python313\\Lib\\pydoc.py\", line 2062, in help\n    else: doc(request, 'Help on %s:', output=self._output, is_cli=is_cli)\n          ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"C:\\Python313\\Lib\\pydoc.py\", line 1773, in doc\n    pager(render_doc(thing, title, forceload), f'Help on {what!s}')\n          ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"C:\\Python313\\Lib\\pydoc.py\", line 1758, in render_doc\n    return title % desc + '\\n\\n' + renderer.document(object, name)\n                                   ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^\n  File \"C:\\Python313\\Lib\\pydoc.py\", line 543, in document\n[issue text truncated]",
+  "version": 1,
+  "visible_tests": "tests/test_reprlib.py",
+  "workspace": {
+    "src/reprlib.py": "b885f1f8498a475a7833143dc342bfbc353c1107172a3e6994156f71cc3f2d8e",
+    "tests/test_reprlib.py": "3c5f8d690bd9fbee2aa53d81a776174bed1e0fea36c2ff168c7abd6ae8ebbfc2"
+  }
+}

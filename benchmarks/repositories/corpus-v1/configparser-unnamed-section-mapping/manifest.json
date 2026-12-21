@@ -1,0 +1,59 @@
+{
+  "capabilities": [
+    "localization",
+    "mapping-protocol"
+  ],
+  "category": "state-management",
+  "checker": "historical-tests-v1",
+  "difficulty": "small",
+  "difficulty_metrics": {
+    "changed_source_lines": 3,
+    "source_hunks": 1,
+    "workspace_source_files": 1
+  },
+  "editable": [
+    "src/configparser.py"
+  ],
+  "hidden": {
+    "expected.json": "c012dd411de450b55039ff60d85106222e193ba80cd6ca548a45ed72987abf17",
+    "reference.patch": "86bff2fc75c9e88c4745da56515fc4fc219cb05f0f0bef74d73d513cdcf9601c",
+    "test_configparser.py": "f0c654de44995f0647a34f74d77758a3dc226362ce1a15cd9d3c337f1a234138"
+  },
+  "hidden_tests": "test_configparser.py",
+  "id": "configparser-unnamed-section-mapping",
+  "instructions": {
+    "note": "Recorded from the source revision; none means the repository had no agent instruction files at that commit.",
+    "repository_local": []
+  },
+  "modules": [
+    "configparser"
+  ],
+  "provenance": {
+    "branch": "3.14",
+    "fix_commit": "45da8f081de7f38bb30e08e9d5f59d29d8e529eb",
+    "fix_committed": "2026-01-06T16:46:04+01:00",
+    "fix_subject": "[3.14] gh-136282: Configparser: create unnamed sections via mapping protocol access (GH-136313) (GH-142978)",
+    "fixed": {
+      "src/configparser.py": "7ab0afca0fa85532a9c8846df2a93719d612610a0555a3bcbe9dd86e72f6abc8"
+    },
+    "issue": "gh-136282",
+    "license": "PSF-2.0 (see ../LICENSE)",
+    "source_commit": "7d52ea8978316c68c105e95a8b89cd7a210b8b57",
+    "source_repository": "https://github.com/python/cpython",
+    "tests": {
+      "fail_to_pass": 2,
+      "pass_to_pass": 295,
+      "visible_passing": 297
+    }
+  },
+  "schema_version": 1,
+  "source_root": "src",
+  "split": "development",
+  "statement": "configparser: create unnamed section with mapping protocol access\n\n# Feature or enhancement\n\n### Current state (3.14):\n\nSince [gh-123077](https://github.com/python/cpython/pull/123077) (CPython 3.14), it is possible to create an unnamed section with `configparser`:\n\n```py\n>>> cfg1 = configparser.ConfigParser(allow_unnamed_section=True)\n>>> cfg1.add_section(configparser.UNNAMED_SECTION)\n>>> cfg1.set(configparser.UNNAMED_SECTION, \"foo\", \"bar\")\n>>> cfg1.write(fobj1)\n```\n\nThis gives the following output file:\n```\nfoo = bar\n\n```\n\nHowever, the mapping protocol access is not supported:\n\n```py\n>>> cfg2 = configparser.ConfigParser(allow_unnamed_section=True)\n>>> cfg2[configparser.UNNAMED_SECTION] = {\"foo\": \"bar\"}\n>>> cfg2.write(fobj2)\n```\n\nGives the following output file:\n```\n[<UNNAMED_SECTION>]\nfoo = bar\n\n\n```\n\n### Proposal:\n\nImplement the mapping protocol for access of the unnamed section in configparser.\n\n\n### Has this already been discussed elsewhere?\n\nThis is a minor feature, which does not need previous discussion elsewhere\n\n### Links to previous discussion of this feature:\n\n_No response_\n\n<!-- gh-linked-prs -->\n### Linked PRs\n* gh-136313\n* gh-142978\n<!-- /gh-linked-prs -->",
+  "version": 1,
+  "visible_tests": "tests/test_configparser.py",
+  "workspace": {
+    "src/configparser.py": "2e28d93f26d11feb56973b220892a04ab8ed604d6199ddbb9a8e9e1e3bd460e6",
+    "tests/test_configparser.py": "a115a4caa16aa106e1b1c3b27b0e58bf716189b88898519eaf0d2d4149392547"
+  }
+}

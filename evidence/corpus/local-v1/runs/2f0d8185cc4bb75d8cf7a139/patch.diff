@@ -1,0 +1,16 @@
+--- a/src/_colorize.py
++++ b/src/_colorize.py
+@@ -1,4 +1,3 @@
+-import io
+ import os
+ import sys
+ 
+@@ -312,7 +311,7 @@
+ 
+     try:
+         return os.isatty(file.fileno())
+-    except io.UnsupportedOperation:
++    except OSError:
+         return hasattr(file, "isatty") and file.isatty()
+ 
+ 

@@ -1,0 +1,64 @@
+{
+  "capabilities": [
+    "localization",
+    "package-navigation",
+    "protocol-knowledge"
+  ],
+  "category": "state-management",
+  "checker": "historical-tests-v1",
+  "difficulty": "medium",
+  "difficulty_metrics": {
+    "changed_source_lines": 22,
+    "source_hunks": 1,
+    "workspace_source_files": 5
+  },
+  "editable": [
+    "src/http/cookiejar.py"
+  ],
+  "hidden": {
+    "expected.json": "07150ee84512627122491ea818a97d1b74dd126785d03a478927c1b84afa7f38",
+    "reference.patch": "9391ce6b9a8bf29b58265ef8830ee3b34b07cc4939316e4621f48d47390e6608",
+    "test_http_cookiejar.py": "c2eed44f0c0d527af75c2b81dab10dc0e3f2c9495600784faefe542589aef30b"
+  },
+  "hidden_tests": "test_http_cookiejar.py",
+  "id": "cookiejar-expired-undotted-domain",
+  "instructions": {
+    "note": "Recorded from the source revision; none means the repository had no agent instruction files at that commit.",
+    "repository_local": []
+  },
+  "modules": [
+    "http.cookiejar"
+  ],
+  "provenance": {
+    "branch": "3.14",
+    "fix_commit": "5df0979d383175a3fdf0d17167e87937a6d29f70",
+    "fix_committed": "2026-12-18T13:58:26Z",
+    "fix_subject": "[3.14] gh-108931: Fix CookieJar not clearing expired cookies stored without a leading dot (GH-163805) (#163926)",
+    "fixed": {
+      "src/http/cookiejar.py": "7c1c4579f3479674a2617495f8a2cbaf251827e5d71b05752641a7152c5435ce"
+    },
+    "issue": "gh-108931",
+    "license": "PSF-2.0 (see ../LICENSE)",
+    "source_commit": "f6ad76423f28d95f8a7e75ce67f730a46bd5224f",
+    "source_repository": "https://github.com/python/cpython",
+    "tests": {
+      "fail_to_pass": 2,
+      "pass_to_pass": 84,
+      "visible_passing": 84
+    }
+  },
+  "schema_version": 1,
+  "source_root": "src",
+  "split": "held-out",
+  "statement": "`CookieJar.extract_cookies()` does not clear expired cookies set with a domain\n\n# Bug report\n\n### Bug description:\n\nSUMMARY: `http.cookiejar.CookieJar` does not delete expired cookies with a domain unless the domain name has a leading period.\n\nDETAILS: If `CookieJar.set_cookie()` is given a cookie that specifies a domain, then when `CookieJar.extract_cookies()` is called with a response that tries to expire the cookie, the cookie will not be removed, since `CookieJar._cookie_from_cookie_tuple()` is prepending a period to the domain name and only attempting to clear a cookie with a domain with a leading period. [RFC 6265 Section 4.1.2.3](https://datatracker.ietf.org/doc/html/rfc6265#section-4.1.2.3) says, \"a leading %x2E (\".\"), if present, is ignored,\" but that `http.cookiejar` code is not correctly ignoring it. I think the simplest fix is for `CookieJar._cookie_from_cookie_tuple()` to call `self.clear()` twice, once with a domain with a leading period and once without a leading period.\n\nHere's an example using `httpx`:\n```python\nimport asyncio\nimport httpx\nfrom aiohttp import web\n\nCOOKIE = 'TestCookie'\nDOMAIN = 'localhost'\nPORT = 8088\n\nasync def handler(request):\n    rsp = web.Response(text='OK')\n    rsp.del_cookie(COOKIE, domain=DOMAIN)\n    return rsp\n\nasync def server():\n    server = web.Server(handler)\n    runner = web.ServerRunner(server)\n    await runner.setup()\n    site = web.TCPSite(runner, DOMAIN, PORT)\n    await site.start()\n\nasync def httpx_client():\n    async with httpx.AsyncClient(timeout=100_000) as client:\n        client.cookies.set(COOKIE, 'deprecated', domain=DOMAIN)\n        print(client.cookies.jar)\n        await client.get(f'http://{DOMAIN}:{PORT}')\n        print(client.cookies.jar)\n\nasync def main():\n    await server()\n    await httpx_client()\n\nasyncio.run(main())\n```\n\nHere's an example using only standard library modules:\n```python\nimport email.message\nimport urllib.request, urllib.response\nfrom http.cookiejar import Cookie, CookieJar\n\nCOOKIE = 'TestCookie'\nDOMAIN = 'localhost'\nPORT = 8088\n\njar = CookieJar()\n[issue text truncated]",
+  "version": 1,
+  "visible_tests": "tests/test_http_cookiejar.py",
+  "workspace": {
+    "src/http/__init__.py": "ff5f3d443b9174909975e1c9c67573cf2ffd5fbff9fc2e28529c0601cd17ed9b",
+    "src/http/client.py": "3b84db73b3554288c19dde9d73df2fb92803e68af6b4357e99c70ed4097aa44a",
+    "src/http/cookiejar.py": "2b82ea24d49f29f750228e29e8f7f1658305da3c50c4cc77b0a3398255be93de",
+    "src/http/cookies.py": "002e797f1a07e7ff0f811364815c63ea227acf33ccb7f77f8d0f146b3edc62ad",
+    "src/http/server.py": "ace1320105a1f21b09b4c50179af8d4cdbda95cd4f82cb5f4527de4cd5ab8551",
+    "tests/test_http_cookiejar.py": "f7f5140e5793ff21d1e3139eeba51f06b3d8cbc60b04a4e8de3a00c45cdefe36"
+  }
+}

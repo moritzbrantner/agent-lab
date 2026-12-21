@@ -1,0 +1,60 @@
+{
+  "capabilities": [
+    "localization",
+    "multi-hunk-edit",
+    "resource-use"
+  ],
+  "category": "performance-correctness",
+  "checker": "historical-tests-v1",
+  "difficulty": "small",
+  "difficulty_metrics": {
+    "changed_source_lines": 8,
+    "source_hunks": 3,
+    "workspace_source_files": 1
+  },
+  "editable": [
+    "src/plistlib.py"
+  ],
+  "hidden": {
+    "expected.json": "4af97eaef316f67a7d858ed4c2d7b7891fdd7f51358e593850a75cd7c5035381",
+    "reference.patch": "7b0804ba141b25b6d69690850161e9cb481f84c6c2c02b5579ca05c645a33486",
+    "test_plistlib.py": "8e5a9f364d84187014fd675c4f18835f088ae53aadac83994f0210fa8e519aa9"
+  },
+  "hidden_tests": "test_plistlib.py",
+  "id": "plistlib-struct-cache",
+  "instructions": {
+    "note": "Recorded from the source revision; none means the repository had no agent instruction files at that commit.",
+    "repository_local": []
+  },
+  "modules": [
+    "plistlib"
+  ],
+  "provenance": {
+    "branch": "3.14",
+    "fix_commit": "36305946e9ef012ed5576e9f632f66d14973436b",
+    "fix_committed": "2026-11-01T21:35:54Z",
+    "fix_subject": "[3.14] gh-161106: Use repeat counts in plistlib binary writer struct formats (GH-161107) (#161137)",
+    "fixed": {
+      "src/plistlib.py": "88ac4095cada9a681a588bcad785f2f00e5f5b690455fd822cb65f5d3ae8c649"
+    },
+    "issue": "gh-161106",
+    "license": "PSF-2.0 (see ../LICENSE)",
+    "source_commit": "98a26e9b7f0cdb094a9276fd72f336711fd8a366",
+    "source_repository": "https://github.com/python/cpython",
+    "tests": {
+      "fail_to_pass": 1,
+      "pass_to_pass": 69,
+      "visible_passing": 69
+    }
+  },
+  "schema_version": 1,
+  "source_root": "src",
+  "split": "development",
+  "statement": "`plistlib` binary writer leaves large formats in the `struct` cache\n\n# Bug report\n\n### Bug description:\n\nThe binary plist writer builds its `struct` formats for the object references of every array and dict, and for the offset table, as one format code per item (`'>' + code * n`). The `struct` module caches compiled formats, and a format with one code per item compiles to about 33 bytes per item, so after `plistlib.dumps()` returns, memory proportional to the largest containers written stays allocated in the cache (up to 100 such formats).\n\n```python\nimport plistlib, struct, tracemalloc\n\ntracemalloc.start()\nfor i in range(40):\n    plistlib.dumps([True] * (250_000 - i), fmt=plistlib.FMT_BINARY)\nprint(tracemalloc.get_traced_memory()[0])  # ~330 MB\nstruct._clearcache()\nprint(tracemalloc.get_traced_memory()[0])  # < 1 kB\n```\n\nThe reader already uses repeat-count formats (`f'>{n}{code}'`, gh-86269), which compile to a constant size; the writer should do the same. The output bytes are unchanged.\n\n### CPython versions tested on:\n\nCPython main branch\n\n### Operating systems tested on:\n\nLinux\n\n\n<!-- gh-linked-prs -->\n### Linked PRs\n* gh-161107\n* gh-161137\n* gh-161138\n<!-- /gh-linked-prs -->",
+  "version": 1,
+  "visible_tests": "tests/test_plistlib.py",
+  "workspace": {
+    "src/plistlib.py": "ef6aa8c7a473ac55794937b095d46dd0f7fb5c26ec79c58ae1c37760af4cb04a",
+    "tests/test_plistlib.py": "be141eb994bdef8689841331f8626925290382294dac5e017ded9440c2bd6b18"
+  }
+}

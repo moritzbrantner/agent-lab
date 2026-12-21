@@ -1,0 +1,35 @@
+diff --git a/Lib/shlex.py b/Lib/shlex.py
+index 5bf6e0d7..5959f52d 100644
+--- a/Lib/shlex.py
++++ b/Lib/shlex.py
+@@ -322,6 +322,9 @@ def quote(s):
+     if not s:
+         return "''"
+ 
++    if not isinstance(s, str):
++        raise TypeError(f"expected string object, got {type(s).__name__!r}")
++
+     # Use bytes.translate() for performance
+     safe_chars = (b'%+,-./0123456789:=@'
+                   b'ABCDEFGHIJKLMNOPQRSTUVWXYZ_'
+diff --git a/Lib/test/test_shlex.py b/Lib/test/test_shlex.py
+index a13ddcb7..2a355abd 100644
+--- a/Lib/test/test_shlex.py
++++ b/Lib/test/test_shlex.py
+@@ -330,6 +330,7 @@ class ShlexTest(unittest.TestCase):
+         unsafe = '"`$\\!' + unicode_sample
+ 
+         self.assertEqual(shlex.quote(''), "''")
++        self.assertEqual(shlex.quote(None), "''")
+         self.assertEqual(shlex.quote(safeunquoted), safeunquoted)
+         self.assertEqual(shlex.quote('test file name'), "'test file name'")
+         for u in unsafe:
+@@ -338,6 +339,8 @@ class ShlexTest(unittest.TestCase):
+         for u in unsafe:
+             self.assertEqual(shlex.quote("test%s'name'" % u),
+                              "'test%s'\"'\"'name'\"'\"''" % u)
++        self.assertRaises(TypeError, shlex.quote, 42)
++        self.assertRaises(TypeError, shlex.quote, b"abc")
+ 
+     def testJoin(self):
+         for split_command, command in [

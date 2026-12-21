@@ -1,0 +1,20 @@
+--- a/src/http/client.py
++++ b/src/http/client.py
+@@ -386,7 +386,7 @@
+         length = self.headers.get("content-length")
+         if length and not self.chunked:
+             try:
+-                self.length = int(length)
++                if self._is_valid_int(length, 10): self.length = int(length) else: raise ValueError('Invalid Content-Length value')
+             except ValueError:
+                 self.length = None
+             else:
+@@ -559,7 +559,7 @@
+         if i >= 0:
+             line = line[:i] # strip chunk-extensions
+         try:
+-            return int(line, 16)
++            if self._is_valid_int(line, 16): return int(line, 16) else: raise ValueError('Invalid chunk-size value')
+         except ValueError:
+             # close the connection as protocol synchronisation is
+             # probably lost

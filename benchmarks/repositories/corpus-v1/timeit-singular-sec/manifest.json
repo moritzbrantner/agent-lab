@@ -1,0 +1,59 @@
+{
+  "capabilities": [
+    "localization",
+    "string-formatting"
+  ],
+  "category": "localized-bug",
+  "checker": "historical-tests-v1",
+  "difficulty": "small",
+  "difficulty_metrics": {
+    "changed_source_lines": 2,
+    "source_hunks": 1,
+    "workspace_source_files": 1
+  },
+  "editable": [
+    "src/timeit.py"
+  ],
+  "hidden": {
+    "expected.json": "1699150e9f14c81aa743cbeb85d65f9784ce47661a9bf9169291eaa92e1a94d5",
+    "reference.patch": "b529b0ce45452690feb6847c804ff41a38c222434d745b7b13f757dcdb845a98",
+    "test_timeit.py": "d5eab1d085df3c0de10bf284e108bc3fd275ec4e6a5b4d760bbc72d09e7a09d2"
+  },
+  "hidden_tests": "test_timeit.py",
+  "id": "timeit-singular-sec",
+  "instructions": {
+    "note": "Recorded from the source revision; none means the repository had no agent instruction files at that commit.",
+    "repository_local": []
+  },
+  "modules": [
+    "timeit"
+  ],
+  "provenance": {
+    "branch": "3.14",
+    "fix_commit": "1f177749c52bfaa015e962cbf2e0e1c15d0979df",
+    "fix_committed": "2026-04-09T15:17:55Z",
+    "fix_subject": "[3.14] gh-148254: Use singular \"sec\" in timeit verbose output (GH-148290) (#148303)",
+    "fixed": {
+      "src/timeit.py": "9e7f2be44e4ec7e0b0388a8daaab646632a71df79eb5fa1aea95d8dd0a574436"
+    },
+    "issue": "gh-148254",
+    "license": "PSF-2.0 (see ../LICENSE)",
+    "source_commit": "1a3c03c3c98f91bec719398cdac6dd4847c44344",
+    "source_repository": "https://github.com/python/cpython",
+    "tests": {
+      "fail_to_pass": 2,
+      "pass_to_pass": 39,
+      "visible_passing": 39
+    }
+  },
+  "schema_version": 1,
+  "source_root": "src",
+  "split": "development",
+  "statement": "`timeit` hardcodes plural \"secs\"\n\n# Bug report\n\n### Bug description:\n\nhttps://github.com/python/cpython/blob/8687b9d731b1e402214cace2994963fb88f5a41f/Lib/timeit.py#L342-L347\n\nThis should instead account for the (unlikely) situation that `time_taken == 1 sec`, like we do for loops.\n\n### CPython versions tested on:\n\nCPython main branch\n\n### Operating systems tested on:\n\n_No response_\n\n<!-- gh-linked-prs -->\n### Linked PRs\n* gh-148290\n* gh-148303\n* gh-148304\n<!-- /gh-linked-prs -->",
+  "version": 1,
+  "visible_tests": "tests/test_timeit.py",
+  "workspace": {
+    "src/timeit.py": "d738e7d47a9eaaaac095d79ed6129788efa1b262c8f3facb1bce827cd603d544",
+    "tests/test_timeit.py": "85cf1409371820e9d4bdb0bec4feb9816c8ef7a43d013bedc40be024f519d30d"
+  }
+}

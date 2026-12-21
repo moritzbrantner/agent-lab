@@ -1,0 +1,31 @@
+diff --git a/Lib/hmac.py b/Lib/hmac.py
+index 2d6016cd..587aeacd 100644
+--- a/Lib/hmac.py
++++ b/Lib/hmac.py
+@@ -255,6 +255,9 @@ def digest(key, msg, digest):
+ 
+ 
+ def _compute_digest_fallback(key, msg, digest):
++    if not isinstance(key, (bytes, bytearray)):
++        raise TypeError(f"key: expected bytes or bytearray, "
++                        f"but got {type(key).__name__!r}")
+     digest_cons = _get_digest_constructor(digest)
+     inner = digest_cons()
+     outer = digest_cons()
+diff --git a/Lib/test/test_hmac.py b/Lib/test/test_hmac.py
+index dbce89df..692e0abb 100644
+--- a/Lib/test/test_hmac.py
++++ b/Lib/test/test_hmac.py
+@@ -1518,6 +1518,12 @@ class PyMiscellaneousTests(unittest.TestCase):
+         finally:
+             cache.pop('foo')
+ 
++    @hashlib_helper.requires_hashdigest("md5")
++    def test_hmac_digest_reject_memoryview_for_key(self):
++        hmac = import_fresh_module("hmac", blocked=["_hashlib", "_hmac"])
++        with self.assertRaises(TypeError):
++            hmac.digest(memoryview(b"small"), b"world", "md5")
++
+     @hashlib_helper.requires_openssl_hashdigest("md5")
+     @bigmemtest(size=_4G + 5, memuse=2, dry_run=False)
+     def test_hmac_digest_overflow_error_openssl_only(self, size):

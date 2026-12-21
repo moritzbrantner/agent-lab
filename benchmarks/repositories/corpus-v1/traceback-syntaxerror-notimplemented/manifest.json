@@ -1,0 +1,59 @@
+{
+  "capabilities": [
+    "exception-formatting",
+    "localization"
+  ],
+  "category": "error-handling",
+  "checker": "historical-tests-v1",
+  "difficulty": "small",
+  "difficulty_metrics": {
+    "changed_source_lines": 6,
+    "source_hunks": 1,
+    "workspace_source_files": 1
+  },
+  "editable": [
+    "src/traceback.py"
+  ],
+  "hidden": {
+    "expected.json": "d62df8641a325307585b2e131676e25a8e74b2911c03f7e47e1c97e616d673c9",
+    "reference.patch": "d22766fb6c1eef61ab9526ac865ec7a7f0ac3c95bb9663121155678d06b2e6b6",
+    "test_traceback.py": "3d9b1cc21d85dae8cdaa2d788680d49292041654f46f63a7f9b55b7c319d1b8c"
+  },
+  "hidden_tests": "test_traceback.py",
+  "id": "traceback-syntaxerror-notimplemented",
+  "instructions": {
+    "note": "Recorded from the source revision; none means the repository had no agent instruction files at that commit.",
+    "repository_local": []
+  },
+  "modules": [
+    "traceback"
+  ],
+  "provenance": {
+    "branch": "3.14",
+    "fix_commit": "e75bc5ca2a5cb770ecc8a0fccc52962d5b44ad90",
+    "fix_committed": "2026-10-21T00:51:03-04:00",
+    "fix_subject": "[3.14] gh-152490: Fix TypeError when traceback.py formats SyntaxError(NotImplemented) (GH-152495) (#160010)",
+    "fixed": {
+      "src/traceback.py": "85d4b0db67040d6acecac8307cb8ddc1518c259cc7dac17dd1b61ab8dcc17687"
+    },
+    "issue": "gh-152490",
+    "license": "PSF-2.0 (see ../LICENSE)",
+    "source_commit": "172c99829a91f42d24c739cbeaf4e0783172ec7e",
+    "source_repository": "https://github.com/python/cpython",
+    "tests": {
+      "fail_to_pass": 1,
+      "pass_to_pass": 364,
+      "visible_passing": 364
+    }
+  },
+  "schema_version": 1,
+  "source_root": "src",
+  "split": "development",
+  "statement": "\"raise SyntaxError(NotImplemented)\" exits REPL and IDLE subprocess\n\n# Bug report\n\n### Bug description:\n\nSince Python 3.14, using NotImplemented in a boolean context started to raise TypeError.\nDue to this change, raising SyntaxError (or its subclasses) with argument NotImplemented causes TypeError exception chaining and forces restarting the IDLE Shell. It's not reproducible for other exception types.\n\n\nMRE:\n```python\nraise SyntaxError(NotImplemented)\n```\n\nTraceback:\n```python\nTraceback (most recent call last):\n  File \"C:/Users/benja/AppData/Local/Programs/Python/Python314/example.py\", line 1, in <module>\n    raise SyntaxError(NotImplemented)\nTraceback (most recent call last):\n  File \"C:/Users/benja/AppData/Local/Programs/Python/Python314/example.py\", line 1, in <module>\n    raise SyntaxError(NotImplemented)\nTraceback (most recent call last):\n  File \"C:\\Users\\benja\\AppData\\Local\\Programs\\Python\\Python314\\Lib\\idlelib\\run.py\", line 590, in runcode\n    exec(code, self.locals)\n    ~~~~^^^^^^^^^^^^^^^^^^^\n  File \"C:/Users/benja/AppData/Local/Programs/Python/Python314/example.py\", line 1, in <module>\n    raise SyntaxError(NotImplemented)\nTraceback (most recent call last):\n  File \"C:\\Users\\benja\\AppData\\Local\\Programs\\Python\\Python314\\Lib\\idlelib\\run.py\", line 590, in runcode\n    exec(code, self.locals)\n    ~~~~^^^^^^^^^^^^^^^^^^^\n  File \"C:/Users/benja/AppData/Local/Programs/Python/Python314/example.py\", line 1, in <module>\n    raise SyntaxError(NotImplemented)\nTraceback (most recent call last):\n  File \"C:\\Users\\benja\\AppData\\Local\\Programs\\Python\\Python314\\Lib\\idlelib\\run.py\", line 590, in runcode\n    exec(code, self.locals)\n  File \"C:/Users/benja/AppData/Local/Programs/Python/Python314/example.py\", line 1, in <module>\n    raise SyntaxError(NotImplemented)\n  File \"<string>\", line 0\nSyntaxError: NotImplemented\n\nDuring handling of the above exception, another exception occurred:\n\nTraceback (most recent call last):\n  File \"C:\\Users\\benja\\AppData\\Local\\Programs\\Python\\Python314\\Lib\\idlelib\\run.py\", line 172, in main\n[issue text truncated]",
+  "version": 1,
+  "visible_tests": "tests/test_traceback.py",
+  "workspace": {
+    "src/traceback.py": "3626fedd58e511396bd07442c2e4d489e2cd7d9ad9505b9b5ace77c8d7783222",
+    "tests/test_traceback.py": "4fe639a2be3e2a5d21c4ae99a97691ceae0361ac44a2ab03a58da27f1b329115"
+  }
+}
