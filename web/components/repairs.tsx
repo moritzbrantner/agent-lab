@@ -202,7 +202,10 @@ function Task({ task, signatures }: { task: RepairTask; signatures: Record<strin
   const facts: [string, ReactNode][] = [
     ["Kind", plain(task.category)],
     ["Fixed in Python on", task.fixed_on],
-    ["File", <code key="file">{task.files.join(", ")}</code>],
+    [
+      "File",
+      <code key="file">{task.files.map((file) => file.replace("src/", "")).join(", ")}</code>,
+    ],
     ["Lines changed by the real fix", count(task.changed_lines)],
     ["Tests that the fix must turn green", count(task.tests.fail_to_pass)],
     ["Tests that must stay green", count(task.tests.pass_to_pass)],
@@ -220,7 +223,7 @@ function Task({ task, signatures }: { task: RepairTask; signatures: Record<strin
   });
   return (
     <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-2xl">
-      <DialogHeader>
+      <DialogHeader className="pr-8">
         <DialogTitle className="wrap-anywhere">
           <Title>{task.title}</Title>
         </DialogTitle>
@@ -240,7 +243,12 @@ function Task({ task, signatures }: { task: RepairTask; signatures: Record<strin
           ...task.outcomes[id],
         }))}
         columns={[
-          { id: "strategy", header: "", accessor: ({ id }) => strategies[id].label },
+          {
+            id: "strategy",
+            header: "",
+            accessor: ({ id }) => strategies[id].label,
+            minWidth: "8rem",
+          },
           {
             id: "result",
             header: "Result",

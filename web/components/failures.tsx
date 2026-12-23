@@ -117,12 +117,12 @@ function columns(report: FailureReport, on: On): TableColumnDef<Signature>[] {
           },
         ]
       : [numeric<Signature>("runs", "Runs", (row) => row.samples, count)]),
-    { id: "what", header: "What happened", accessor: "description", minWidth: "15rem" },
+    { id: "what", header: "What happened", accessor: "description", minWidth: "14rem" },
     {
       id: "kind",
       header: "Kind",
       accessor: (row) => plain(row.class),
-      minWidth: "15rem",
+      minWidth: "14rem",
       cell: ({ row }) => (
         <>
           <strong className="font-medium">{plain(row.class)}</strong>
@@ -135,7 +135,7 @@ function columns(report: FailureReport, on: On): TableColumnDef<Signature>[] {
       id: "check",
       header: "Noticed by",
       accessor: ({ check }) => (check ? sentence(check) : "No check during the run"),
-      minWidth: "12rem",
+      minWidth: "11rem",
     },
     {
       id: "handling",

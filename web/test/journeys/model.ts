@@ -39,7 +39,7 @@ export const addresses: Record<string, Shown> = {
   [`/?result=solved&task=${task}`]: {
     heading: repairs,
     dialog: "bdb.clear_all_file_breaks skips breakpoints when multiple breakpoints share a line",
-    texts: [["", "src/bdb.py"]],
+    texts: [["", "bdb.py"]],
   },
   "/failures/": {
     heading: failures,
