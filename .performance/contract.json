@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 2,
+  "suite": "agent-lab/loop-cost",
+  "description": "Deterministic cost of the agent loop with scripted replies. Every value is a count or a serialized size and must equal the committed results exactly.",
+  "scenarios": [
+    {
+      "id": "read",
+      "kind": "scaling",
+      "description": "An agent reads 2 to 32 pages of source, one per step, and then answers.",
+      "dimensions": { "steps": "2+4+8+16+32", "policies": "full+retained" },
+      "correctnessEvidence": ["the run completes with the scripted answer", "every tool call ran once"],
+      "metrics": [
+        { "name": "request_bytes", "unit": "bytes", "direction": "lower", "signal": "operation-count", "blocking": true },
+        { "name": "last_request_bytes", "unit": "bytes", "direction": "lower", "signal": "operation-count", "blocking": true }
+      ]
+    },
+    {
+      "id": "search",
+      "kind": "scaling",
+      "description": "An agent searches 2 to 32 times without a match, one per step, and then answers.",
+      "dimensions": { "steps": "2+4+8+16+32", "policies": "full+retained" },
+      "correctnessEvidence": ["the run completes with the scripted answer", "every tool call ran once"],
+      "metrics": [
+        { "name": "request_bytes", "unit": "bytes", "direction": "lower", "signal": "operation-count", "blocking": true },
+        { "name": "last_request_bytes", "unit": "bytes", "direction": "lower", "signal": "operation-count", "blocking": true }
+      ]
+    }
+  ]
+}
