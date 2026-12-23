@@ -27,3 +27,7 @@ experiments require at least five repeats after a separately measured cold load.
 Keep every sample, including failures. `summarize` reports mean, sample standard
 deviation, sample count and missing count; a single sample has no variance estimate.
 Never pool different task/configuration/hardware strata.
+
+Paths in committed evidence name the home folder `/home/user`. The real folder was
+replaced after the runs, and every checksum that covers a changed file was
+recomputed. No measurement or verdict changed.
