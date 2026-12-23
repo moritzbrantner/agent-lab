@@ -407,7 +407,7 @@ def models():
 
 
 def release():
-    """Every release target with its retained verdict, also when nothing was measured."""
+    """Every release target with its retained verdict, or that nothing was measured."""
     report = _json(EVIDENCE / "release/local-v1/report.json")
     return {
         "source": "evidence/release/local-v1",
