@@ -106,8 +106,8 @@ def safe_patch(original, candidate):
 
 
 def resolve_conventions(workspace):
-    cli = Path("/home/moenarch/moritzbrantner/coding-tooling/src/cli.ts")
-    registry = Path("/home/moenarch/.config/moenarch/environment.toml")
+    cli = Path.home() / "moritzbrantner/coding-tooling/src/cli.ts"
+    registry = Path.home() / ".config/moenarch/environment.toml"
     bun = shutil.which("bun")
     if not bun or not cli.is_file() or not registry.is_file():
         raise RepositorySetupUnavailable(
