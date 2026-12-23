@@ -1,0 +1,40 @@
+{
+  "name": "agent-lab-web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "data": "cd .. && uv run --locked python -m agent_lab.site",
+    "dev": "next dev",
+    "build": "next build",
+    "preview": "bun scripts/preview.ts",
+    "typecheck": "next typegen && tsc --noEmit",
+    "lint": "oxlint app components lib test",
+    "format": "oxfmt .",
+    "format:check": "oxfmt --check .",
+    "test": "bun test test/unit",
+    "test:browser": "playwright test",
+    "check": "bun run data && bun run format:check && bun run lint && bun run typecheck && bun run test && bun run build"
+  },
+  "dependencies": {
+    "@moritzbrantner/charts": "github:moritzbrantner/charts#ff78b5ee05d620ebd920a07ec2ac81d90b1f2c80",
+    "@moritzbrantner/tables": "github:moritzbrantner/tables#5d008a589514f4a0e5869ed8c8aa93edcc9f9aa4",
+    "@moritzbrantner/ui": "github:moritzbrantner/ui#11c802dad5c0991e3e0e123fabd64b2b58ecdc00",
+    "lucide-react": "^1.7.0",
+    "next": "16.5.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1",
+    "@tailwindcss/postcss": "4.3.5",
+    "@types/bun": "1.5.0",
+    "@types/node": "24.19.5",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "oxfmt": "0.83.0",
+    "oxlint": "1.98.0",
+    "tailwindcss": "4.3.5",
+    "typescript": "7.1.2",
+    "xstate": "5.33.5"
+  }
+}

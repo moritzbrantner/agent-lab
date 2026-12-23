@@ -5,9 +5,11 @@ on:
     branches: [main]
 permissions:
   contents: read
+env:
+  PERFORMANCE_EVIDENCE_REV: d1ac2e4ee95196787e36982705a6a5b1a2099ffc
 jobs:
-  deterministic:
-    name: merge-ready
+  python:
+    name: Lab, evidence and costs
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -21,3 +23,65 @@ jobs:
           TZ: UTC
           LC_ALL: C.UTF-8
           PYTHONHASHSEED: '0'
+      - name: Compare costs with the committed results
+        run: uv run --locked python -m agent_lab.performance check
+      - name: Write and validate performance evidence
+        run: |
+          uv run --locked python -m agent_lab.performance evidence "$RUNNER_TEMP/evidence"
+          uvx check-jsonschema==0.40.0 \
+            --schemafile "https://raw.githubusercontent.com/moritzbrantner/performance-evidence/$PERFORMANCE_EVIDENCE_REV/schema/performance-evidence.schema.json" \
+            "$RUNNER_TEMP"/evidence/*.json
+
+  site:
+    name: Site and visitor journeys
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: '3.15.3'
+      - run: python -m pip install uv==0.11.21
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: latest
+      - name: Install web dependencies
+        working-directory: web
+        run: bun install --frozen-lockfile
+      - name: Export the evidence, check and build the site
+        working-directory: web
+        run: bun run check
+      - name: Test the site in a browser
+        working-directory: web
+        run: |
+          bunx playwright install --with-deps chromium
+          bun run test:browser
+      - name: Upload Pages artifact
+        if: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5
+        with:
+          path: web/out
+
+  validate:
+    name: merge-ready
+    if: ${{ always() }}
+    needs: [python, site]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require both jobs
+        run: test "${{ needs.python.result }} ${{ needs.site.result }}" = "success success"
+
+  deploy:
+    name: Deploy Pages
+    needs: validate
+    if: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5
