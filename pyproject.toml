@@ -6,7 +6,7 @@ dependencies = ["jsonschema==4.26.0"]
 
 [dependency-groups]
 dev = [
-    "hypothesis==6.177.3",
+    "hypothesis==6.179.0",
     "ruff==0.17.8",
 ]
 training = ["torch==2.16.0", "transformers==5.27.1", "peft==0.22.0", "huggingface-hub==2.8.0"]
