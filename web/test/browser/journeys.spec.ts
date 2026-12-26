@@ -18,7 +18,8 @@ async function act(page: Page, event: Event) {
     case "PRESS":
       return main.getByRole("button", { name: event.name, exact: true }).click();
     case "CLICK":
-      return main.getByRole("link", { name: event.name }).click();
+      // One bug can be the example of several failures.
+      return main.getByRole("link", { name: event.name }).first().click();
     case "SELECT":
       return main.getByRole("combobox", { name: event.field }).selectOption(event.name);
     case "CLOSE":
