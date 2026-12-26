@@ -17,6 +17,7 @@ const repairs = "A local model fixes 2 of 35 real bugs";
 const failures = "Where the agent fails";
 const experiments = "What makes a local agent better";
 const task = "bdb-clear-shared-line-breaks";
+const example = "ast-unparse-format-spec-braces";
 
 /** Every address in the site. */
 export const addresses: Record<string, Shown> = {
@@ -41,10 +42,23 @@ export const addresses: Record<string, Shown> = {
     dialog: "bdb.clear_all_file_breaks skips breakpoints when multiple breakpoints share a line",
     texts: [["", "bdb.py"]],
   },
+  "/?result=changed": {
+    heading: repairs,
+    texts: [["Bugs", "4 of 35 bugs"]],
+    rows: ["Bugs", 4],
+  },
+  [`/?task=${example}`]: {
+    heading: repairs,
+    dialog: "ast.unparse can emit invalid syntax for literal braces in format specifiers",
+    texts: [["", "The refusal ended the run."]],
+  },
   "/failures/": {
     heading: failures,
     pressed: "Real bugs",
-    texts: [["Failures", "66 failed runs"]],
+    texts: [
+      ["Strategies", "In 57 of 66 failed runs"],
+      ["Failures", "66 failed runs"],
+    ],
     rows: ["Failures", 4],
   },
   "/failures/?on=tasks": {
@@ -56,7 +70,7 @@ export const addresses: Record<string, Shown> = {
   "/experiments/": {
     heading: experiments,
     pressed: "Time",
-    texts: [["Experiment", "Only the needed fact"]],
+    texts: [["Experiment", 'Only the needed fact solves the task, "Everything" does not.']],
   },
   "/experiments/?experiment=compact-context": {
     heading: experiments,
@@ -101,7 +115,27 @@ export const events: Event[] = [
     to: "/?result=solved",
     from: ["/"],
   },
-  { type: "SELECT", field: "Result", name: "All results", to: "/", from: ["/?result=solved"] },
+  {
+    type: "SELECT",
+    field: "Result",
+    name: "Not fixed, but code changed",
+    to: "/?result=changed",
+    from: ["/", "/?result=solved"],
+  },
+  {
+    type: "SELECT",
+    field: "Result",
+    name: "All results",
+    to: "/",
+    from: ["/?result=solved", "/?result=changed"],
+  },
+  {
+    type: "CLICK",
+    name: "ast.unparse can emit invalid syntax",
+    to: `/?task=${example}`,
+    from: ["/failures/", "/"],
+  },
+  { type: "CLOSE", to: "/", from: [`/?task=${example}`] },
   {
     type: "CLICK",
     name: "bdb.clear_all_file_breaks",

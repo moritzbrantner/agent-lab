@@ -55,6 +55,23 @@ class SiteTests(unittest.TestCase):
             self.assertEqual(counted, report["failed"])
             self.assertEqual(report["unclassified"], 0)
 
+    def test_a_run_changed_the_source_exactly_when_it_kept_a_patch(self):
+        for task in self.data["repairs"]["tasks"]:
+            tests = task["tests"]
+            self.assertEqual(len(task["failing_tests"]), tests["fail_to_pass"])
+            for outcome in task["outcomes"].values():
+                patch = ROOT / outcome["run"] / "patch.diff"
+                self.assertEqual(outcome["changed"], bool(patch.read_text()))
+                passed = outcome["status"] == "pass"
+                self.assertEqual(
+                    passed,
+                    outcome["fail_to_pass"] == tests["fail_to_pass"]
+                    and outcome["pass_to_pass"] == tests["pass_to_pass"],
+                )
+                self.assertLessEqual(passed, outcome["changed"])
+                refused = outcome["signature"] == "rejected-tool-arguments"
+                self.assertEqual(bool(outcome["refused_tool"]), refused)
+
     def test_every_measured_section_names_its_machine_and_source(self):
         sections = [
             self.data["repairs"],

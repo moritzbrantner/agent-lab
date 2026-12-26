@@ -39,6 +39,26 @@ const precise = new Intl.NumberFormat("en", {
   minimumFractionDigits: 1,
   maximumFractionDigits: 1,
 });
+/** "2.8 times", or "15 times" when a decimal would add nothing. */
+export const times = (value: number, base: number) => {
+  const ratio = value / base;
+  return `${ratio < 10 ? precise.format(ratio) : count(ratio)} times`;
+};
+const date = new Intl.DateTimeFormat("en-GB", { dateStyle: "long", timeZone: "UTC" });
+/** "2026-12-21" is "21 December 2026". */
+export const day = (iso: string) => date.format(new Date(iso));
+
+/** "qwen2.5-coder:7b Q4_K_M" is "Qwen2.5 Coder 7B, 4 bits per weight". */
+export function modelName(id: string) {
+  return id
+    .split(" and ")
+    .map((model) => {
+      const [, size, bits] = /qwen2\.5-coder[:-]([\d.]+)b.* (?:Q|BF)(\d+)/i.exec(model) ?? [];
+      return size ? `Qwen2.5 Coder ${size}B, ${bits} bits per weight` : model;
+    })
+    .join(" and ");
+}
+
 export const count = (value: number) => whole.format(value);
 export const seconds = (value: number) => `${value < 100 ? precise.format(value) : count(value)} s`;
 export const gibibytes = (value: number) =>

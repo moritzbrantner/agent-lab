@@ -1,7 +1,6 @@
 "use client";
 
 import { ChartBars } from "@moritzbrantner/charts/plain";
-import { Table, type TableColumnDef } from "@moritzbrantner/tables/table";
 import { PageContent, SectionGrid } from "@moritzbrantner/ui/shell";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -10,6 +9,7 @@ import {
   type Measure,
   ideas,
   measures,
+  outcome,
   solved,
   total,
   variants,
@@ -17,10 +17,10 @@ import {
 } from "../lib/experiments";
 import { type Query, useQuery } from "../lib/query";
 import type { Experiment, TaskResult, Variant } from "../lib/site";
-import { count, taskName } from "../lib/words";
+import { count, modelName, taskName } from "../lib/words";
 import { SelectField } from "./fields";
 import { Heading, Panel } from "./panel";
-import { Chart, Choice, Source, numeric } from "./shared";
+import { Chart, Choice, type Column, Source, StackedTable, numeric } from "./shared";
 
 type Props = { experiments: Experiment[] };
 
@@ -38,6 +38,9 @@ function Linked(props: Props) {
 }
 
 const title = ({ id }: Experiment) => ideas[id]!.title;
+/** The setups an idea adds. The replayed real fix is a control, not an idea. */
+const tried = (experiment: Experiment) =>
+  experiment.variants.filter(({ id, verdict }) => verdict && id !== "reference-patch");
 
 function View(props: Props & { query: URLSearchParams; setQuery(query: Query): void }) {
   const { experiments, query, setQuery } = props;
@@ -49,7 +52,20 @@ function View(props: Props & { query: URLSearchParams; setQuery(query: Query): v
       experiment: id === first.id ? "" : id,
       measure: by === measures[0]!.id ? "" : by,
     });
+  const more = experiments.filter((entry) =>
+    tried(entry).some((variant) => solved(variant) > solved(entry.variants[0]!)),
+  ).length;
+  const cheaper = experiments.filter((entry) =>
+    tried(entry).some(
+      (variant) =>
+        solved(variant) === solved(entry.variants[0]!) &&
+        Object.values(variant.verdict!).every((verdict) => verdict === "candidate_dominates"),
+    ),
+  ).length;
   const most = Math.max(...experiment.variants.map((variant) => variant.tasks.length));
+  const used = new Set(experiment.variants.map((variant) => variant.model));
+  // Named once below the table when every setup uses it.
+  const model = used.size === 1 ? experiment.variants[0]!.model : null;
   const bars = (value: (variant: Variant) => number) =>
     experiment.variants.map((variant) => ({
       id: variant.id,
@@ -73,6 +89,7 @@ function View(props: Props & { query: URLSearchParams; setQuery(query: Query): v
           />
         </div>
         <p className="max-w-prose">{ideas[experiment.id]!.tried}</p>
+        <Outcome experiment={experiment} />
         <SectionGrid columns="two">
           <Chart title={`Tasks solved, of ${most}`}>
             <ChartBars ariaLabel="Tasks solved" bars={bars(solved)} maximum={most} />
@@ -91,31 +108,33 @@ function View(props: Props & { query: URLSearchParams; setQuery(query: Query): v
             />
           </Chart>
         </SectionGrid>
-        <Table
+        <StackedTable
           ariaLabel="Results by task"
-          density="compact"
-          columns={resultColumns}
+          columns={model ? resultColumns.filter(({ id }) => id !== "model") : resultColumns}
           rows={experiment.variants.flatMap((variant) =>
             variant.tasks.map((task) => ({ ...task, variant })),
           )}
           rowKey={(row) => `${row.variant.id} ${row.task}`}
         />
-        <Decision experiment={experiment} />
-        <Source machine={experiment.machine} path={experiment.source}>
-          Five runs per task at temperature 0 give the same reply, so they are one observation. Runs
-          that end in an error have no result to compare.
+        <Source
+          machine={experiment.machine}
+          path={experiment.source}
+          recorded={experiment.recorded}
+        >
+          {model ? `${modelName(model)}. ` : null}Five runs per task at temperature 0 give the same
+          reply, so they are one observation. Runs that end in an error have no result to compare.
         </Source>
       </Panel>
-      <Panel name="All ideas" title="All ideas">
-        <Table
+      <Panel
+        name="All ideas"
+        title={`${more} of ${experiments.length} ideas solve more tasks, ${cheaper} solve the same for less`}
+        description="Better means at least as much solved at no more cost, worse means the opposite. A trade-off costs less but solves less. An error in the runs makes them not comparable."
+      >
+        <StackedTable
           ariaLabel="All ideas"
-          density="compact"
           columns={overview}
           rows={experiments.flatMap((entry) =>
-            entry.variants
-              // The replayed real fix is a control, not an idea.
-              .filter(({ id, verdict }) => verdict && id !== "reference-patch")
-              .map((variant) => ({ experiment: entry, variant })),
+            tried(entry).map((variant) => ({ experiment: entry, variant })),
           )}
           rowKey={({ experiment: entry, variant }) => `${entry.id} ${variant.id}`}
         />
@@ -125,7 +144,7 @@ function View(props: Props & { query: URLSearchParams; setQuery(query: Query): v
 }
 
 type Result = TaskResult & { variant: Variant };
-const resultColumns: TableColumnDef<Result>[] = [
+const resultColumns: Column<Result>[] = [
   {
     id: "variant",
     header: "Setup",
@@ -135,7 +154,7 @@ const resultColumns: TableColumnDef<Result>[] = [
   {
     id: "model",
     header: "Model",
-    accessor: ({ variant }) => variant.model ?? "None",
+    accessor: ({ variant }) => (variant.model ? modelName(variant.model) : "None"),
     minWidth: "12rem",
   },
   { id: "task", header: "Task", accessor: ({ task }) => taskName(task), minWidth: "9rem" },
@@ -151,20 +170,30 @@ const resultColumns: TableColumnDef<Result>[] = [
 ];
 
 type Row = { experiment: Experiment; variant: Variant };
-const judged = (id: Measure, header: string): TableColumnDef<Row> => ({
+const judged = (id: Measure, header: string): Column<Row> => ({
   id,
   header,
   accessor: ({ variant }) => verdicts[variant.verdict![id]],
   minWidth: "8rem",
+  short: true,
 });
-const overview: TableColumnDef<Row>[] = [
+const of = (id: string, header: string, variant: (row: Row) => Variant): Column<Row> => ({
+  id,
+  header,
+  align: "end",
+  accessor: (row) => `${solved(variant(row))} of ${variant(row).tasks.length}`,
+});
+const overview: Column<Row>[] = [
   {
     id: "idea",
     header: "Idea",
     accessor: ({ experiment }) => title(experiment),
     minWidth: "14rem",
     cell: ({ row: { experiment } }) => (
-      <Link className="underline" href={`/experiments/?experiment=${experiment.id}`}>
+      <Link
+        className="inline-block py-2.5 underline underline-offset-4"
+        href={`/experiments/?experiment=${experiment.id}`}
+      >
         {title(experiment)}
       </Link>
     ),
@@ -175,13 +204,37 @@ const overview: TableColumnDef<Row>[] = [
     accessor: ({ variant }) => variants[variant.id],
     minWidth: "11rem",
   },
-  numeric("tasks", "Tasks", ({ variant }) => variant.tasks.length, count),
-  numeric("before", "Solved before", ({ experiment }) => solved(experiment.variants[0]!), count),
-  numeric("after", "Solved after", ({ variant }) => solved(variant), count),
+
+  of("before", "Solved before", ({ experiment }) => experiment.variants[0]!),
+  of("after", "Solved after", ({ variant }) => variant),
   judged("wall_seconds", "Judged by time"),
   judged("generated_tokens", "Judged by tokens"),
   judged("peak_ram_bytes", "Judged by memory"),
 ];
+
+/** The result in words, and how far it can be trusted. */
+function Outcome({ experiment }: { experiment: Experiment }) {
+  const [reference, ...others] = experiment.variants;
+  const tasks = reference!.tasks.length;
+  return (
+    <div className="grid gap-2">
+      <ul className="grid max-w-prose gap-2">
+        {others.map((variant) => (
+          <li key={variant.id}>
+            <strong className="font-medium">{variants[variant.id]}</strong>{" "}
+            {outcome(reference!, variant)}
+          </li>
+        ))}
+      </ul>
+      <Decision experiment={experiment} />
+      <p className="max-w-prose text-muted-foreground">
+        {tasks > 1
+          ? `Measured on ${tasks} tasks, which is too few for a rate.`
+          : "Measured on one task, so it shows what can happen, not how often."}
+      </p>
+    </div>
+  );
+}
 
 function Decision({ experiment: { decision } }: { experiment: Experiment }) {
   if (!decision) return null;

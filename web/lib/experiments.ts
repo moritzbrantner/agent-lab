@@ -95,6 +95,33 @@ export const verdicts: Record<Verdict, string> = {
 export const solved = ({ tasks }: Variant) =>
   tasks.reduce((total, task) => total + (solves(task) ? 1 : 0), 0);
 export const solves = (task: TaskResult) => task.passed === task.samples;
+/** Runs that ended in an error have no result to judge. */
+const errors = ({ tasks }: Variant) => tasks.reduce((sum, task) => sum + task.errors, 0);
+
+const runs = ({ tasks }: Variant) => tasks.reduce((sum, task) => sum + task.samples, 0);
+
+/** What a setup did next to the first one, in a sentence that starts after its name. */
+export function outcome(reference: Variant, variant: Variant) {
+  const [before, after, all] = [solved(reference), solved(variant), variant.tasks.length];
+  const other = variants[reference.id]!;
+  const broken = errors(variant);
+  const result =
+    all > 1
+      ? `solves ${after} of ${all} tasks, "${other}" solves ${before}`
+      : after > before
+        ? `solves the task, "${other}" does not`
+        : after < before
+          ? `does not solve the task, "${other}" does`
+          : after
+            ? `solves the task, as "${other}" does`
+            : `does not solve the task, nor does "${other}"`;
+  return (
+    `${result}. It takes ${seconds(total(variant, "wall_seconds"))} instead of ` +
+    `${seconds(total(reference, "wall_seconds"))}.` +
+    (broken ? ` ${broken} of its ${runs(variant)} runs ended in an error.` : "")
+  );
+}
+
 /** The sum over the tasks of one average run. */
 export const total = ({ tasks }: Variant, measure: Measure) =>
   measure === "peak_ram_bytes"

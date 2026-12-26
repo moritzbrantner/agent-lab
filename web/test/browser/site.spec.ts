@@ -28,16 +28,23 @@ test("the kinds and results of the bugs can be combined and shared", async ({ pa
   await page.getByRole("combobox", { name: "Kind" }).selectOption("Performance");
   await page.getByRole("combobox", { name: "Result" }).selectOption("Fixed by the model");
   await expect(page.getByText("No bug of this kind has this result.")).toBeVisible();
+  await page.getByRole("button", { name: "Show all bugs" }).click();
+  await expect(rows).toHaveCount(35);
 });
 
 test("a bug leads to its source and says why the model failed", async ({ page }) => {
   await page.goto("./?task=hmac-copy-attributes");
   const dialog = page.getByRole("dialog", { name: "HMAC.copy() does not correctly copy" });
-  await expect(dialog.getByRole("row", { name: /Real fix, no model/ })).toContainText("Fixed");
-  await expect(dialog).toContainText(
-    "With feedback: Step or tool budget spent; every edit missed its target text.",
+  const part = (name: string) => dialog.getByRole("region", { name, exact: true });
+  await expect(part("Real fix, no model")).toContainText("Fixed");
+  await expect(part("One attempt")).toContainText("The refusal ended the run.");
+  await expect(part("With feedback")).toContainText("kept missing until its steps ran out");
+  await expect(part("With feedback")).toContainText("The source was not changed");
+  await expect(part("With feedback").getByRole("link", { name: "Files" })).toHaveAttribute(
+    "href",
+    /\/tree\/main\/evidence\/corpus\/local-v1\/runs\/[0-9a-f]{24}$/,
   );
-  await expect(dialog.getByRole("link", { name: "Issue" })).toHaveAttribute(
+  await expect(dialog.getByRole("link", { name: "Report" })).toHaveAttribute(
     "href",
     /^https:\/\/github\.com\/python\/cpython\/issues\/\d+$/,
   );
@@ -47,6 +54,28 @@ test("a bug leads to its source and says why the model failed", async ({ page })
   );
   await page.keyboard.press("Escape");
   await expect(page).toHaveURL(/\/agent-lab\/$/);
+});
+
+test("a changed bug says what its tests did and leads to the change", async ({ page }) => {
+  await page.goto("./?task=mimetypes-invalid-utf8");
+  const run = page.getByRole("dialog").getByRole("region", { name: "With feedback", exact: true });
+  await expect(run).toContainText("0 of 3 tests for the bug pass, and 34 of the 35 other tests");
+  await expect(run.getByRole("listitem")).toHaveCount(4);
+  await expect(run.getByRole("link", { name: "What the model changed" })).toHaveAttribute(
+    "href",
+    /\/runs\/[0-9a-f]{24}\/patch\.diff$/,
+  );
+});
+
+test("the pages lead to each other and have their own titles", async ({ page }) => {
+  await page.goto("./");
+  await expect(page).toHaveTitle("Repairs · Agent Lab");
+  const nav = page.getByRole("navigation", { name: "Previous and next page" });
+  for (const name of ["Failures", "Experiments", "Benchmarks"]) {
+    await nav.getByRole("link", { name: `Next: ${name}` }).click();
+    await expect(page).toHaveTitle(`${name} · Agent Lab`);
+  }
+  await expect(nav.getByRole("link")).toHaveText(["Previous: Experiments"]);
 });
 
 test("the charts of an experiment agree with its table", async ({ page }) => {

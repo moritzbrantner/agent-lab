@@ -1,17 +1,26 @@
 "use client";
 
 import { ChartBars } from "@moritzbrantner/charts/plain";
-import { Table, type TableColumnDef } from "@moritzbrantner/tables/table";
 import { PageContent, SectionGrid } from "@moritzbrantner/ui/shell";
+import Link from "next/link";
 import { Suspense } from "react";
 
+import { failureName, failureWords } from "../lib/failures";
 import { useQuery } from "../lib/query";
 import type { FailureReport, Failures, Machine, Signature, StrategyId } from "../lib/site";
-import { count, plain, strategies, taskName } from "../lib/words";
+import { count, modelName, strategies, taskName } from "../lib/words";
 import { Heading, Panel } from "./panel";
-import { Chart, Choice, Source, numeric } from "./shared";
+import { Chart, Choice, type Column, Source, StackedTable, Title, numeric } from "./shared";
 
-type Props = { failures: Failures; machine: Machine; model: string };
+type Props = {
+  failures: Failures;
+  machine: Machine;
+  model: string;
+  /** Titles of the real bugs by their id. */
+  bugs: Record<string, string>;
+  /** Failed runs on real bugs in which no edit went through because its text did not match. */
+  unmatched: Record<"refused" | "missed", number>;
+};
 type On = "repairs" | "tasks";
 
 export function FailuresPage(props: Props) {
@@ -30,8 +39,9 @@ function Linked(props: Props) {
 }
 
 function View(props: Props & { on: On; show(on: On): void }) {
-  const { failures, on, show } = props;
+  const { failures, on, show, bugs, unmatched } = props;
   const report = failures[on];
+  const rows = [...report.signatures].sort((left, right) => right.samples - left.samples);
   return (
     <PageContent>
       <Heading
@@ -48,7 +58,9 @@ function View(props: Props & { on: On; show(on: On): void }) {
           onValue={show}
         />
       </Heading>
-      {on === "repairs" ? <Strategies report={report} /> : null}
+      {on === "repairs" ? (
+        <Strategies failed={report.failed} rows={rows} unmatched={unmatched} />
+      ) : null}
       <Panel
         name="Failures"
         title={
@@ -57,16 +69,16 @@ function View(props: Props & { on: On; show(on: On): void }) {
             : `${report.signatures.length} small tasks fail, each in its own way`
         }
       >
-        <Table
+        <StackedTable
           ariaLabel="Failures"
-          density="compact"
-          columns={columns(report, on)}
-          rows={report.signatures}
+          columns={columns(on, bugs)}
+          rows={rows}
           rowKey="id"
+          emptyState="No run failed."
         />
         <Source machine={props.machine} path={report.source}>
-          {props.model}. {count(report.failed)} failed runs, {count(report.unclassified)} without a
-          known cause.
+          {modelName(props.model)}. {count(report.failed)} failed runs, {count(report.unclassified)}{" "}
+          without a known cause.
           {on === "tasks" ? " Each task ran five times and always failed the same way." : null}
         </Source>
       </Panel>
@@ -75,20 +87,29 @@ function View(props: Props & { on: On; show(on: On): void }) {
 }
 
 /** The two strategies fail differently, so each has its own chart on the same scale. */
-function Strategies({ report }: { report: FailureReport }) {
+function Strategies(props: {
+  failed: number;
+  rows: FailureReport["signatures"];
+  unmatched: Record<"refused" | "missed", number>;
+}) {
+  const { failed, rows, unmatched } = props;
   const ids: StrategyId[] = ["local-model", "local-model-iterative"];
-  const maximum = Math.max(...report.signatures.map((entry) => entry.samples));
+  const maximum = Math.max(...rows.map((entry) => entry.samples));
   return (
-    <Panel name="Strategies" title="Most runs fail at an edit that does not match the file">
+    <Panel
+      name="Strategies"
+      title={`In ${unmatched.refused + unmatched.missed} of ${failed} failed runs, no edit matched the file`}
+      description={`To change a file, the model has to quote the old text exactly. It mostly quotes text that is not there. In one attempt, that is the refused request in ${unmatched.refused} runs. With feedback, the model is told and still misses in ${unmatched.missed}.`}
+    >
       <SectionGrid columns="two">
         {ids.map((id) => (
-          <Chart key={id} title={strategies[id].label}>
+          <Chart key={id} title={`${strategies[id].label}, failed runs`}>
             <ChartBars
               ariaLabel={`Failed bugs, ${strategies[id].label}`}
               maximum={maximum}
-              bars={report.signatures.map((entry) => ({
+              bars={rows.map((entry) => ({
                 id: entry.id,
-                label: plain(entry.id),
+                label: failureName(entry.id),
                 value: entry.by_strategy[id] ?? 0,
                 color: strategies[id].color,
               }))}
@@ -100,13 +121,14 @@ function Strategies({ report }: { report: FailureReport }) {
   );
 }
 
-/** Starts with a capital, except for the name of a tool or file. */
-const sentence = (text: string) =>
-  /^\S*_/.test(text) ? text : text.charAt(0).toUpperCase() + text.slice(1);
-
-function columns(report: FailureReport, on: On): TableColumnDef<Signature>[] {
+function columns(on: On, bugs: Record<string, string>): Column<Signature>[] {
   return [
-    { id: "name", header: "Failure", accessor: ({ id }) => plain(id), minWidth: "10rem" },
+    {
+      id: "name",
+      header: "Failure",
+      accessor: ({ id }) => failureName(id),
+      minWidth: "11rem",
+    },
     ...(on === "tasks"
       ? [
           {
@@ -114,34 +136,39 @@ function columns(report: FailureReport, on: On): TableColumnDef<Signature>[] {
             header: "Task",
             accessor: ({ tasks }: Signature) => tasks.map(taskName).join(", "),
             minWidth: "9rem",
+            short: true,
           },
         ]
       : [numeric<Signature>("runs", "Runs", (row) => row.samples, count)]),
-    { id: "what", header: "What happened", accessor: "description", minWidth: "14rem" },
     {
-      id: "kind",
-      header: "Kind",
-      accessor: (row) => plain(row.class),
-      minWidth: "14rem",
-      cell: ({ row }) => (
-        <>
-          <strong className="font-medium">{plain(row.class)}</strong>
-          <br />
-          {report.classes[row.class]}
-        </>
-      ),
+      id: "what",
+      header: "What happened",
+      accessor: ({ id }) => failureWords[id]!.happened,
+      minWidth: "16rem",
     },
     {
-      id: "check",
-      header: "Noticed by",
-      accessor: ({ check }) => (check ? sentence(check) : "No check during the run"),
-      minWidth: "11rem",
-    },
-    {
-      id: "handling",
+      id: "response",
       header: "What the agent does then",
-      accessor: ({ handling }) => sentence(handling),
-      minWidth: "14rem",
+      accessor: ({ id }) => failureWords[id]!.response,
+      minWidth: "13rem",
     },
+    ...(on === "repairs"
+      ? [
+          {
+            id: "example",
+            header: "Example",
+            accessor: ({ tasks }: Signature) => tasks[0],
+            minWidth: "13rem",
+            cell: ({ row: { tasks } }: { row: Signature }) => (
+              <Link
+                className="inline-block py-2.5 underline underline-offset-4"
+                href={`/?task=${tasks[0]}`}
+              >
+                <Title>{bugs[tasks[0]!]!}</Title>
+              </Link>
+            ),
+          },
+        ]
+      : []),
   ];
 }
