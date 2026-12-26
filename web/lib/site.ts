@@ -12,6 +12,18 @@ export type Outcome = Cost & {
   status: "pass" | "fail" | "error";
   signature: string | null;
   generated_tokens: number;
+  /** Folder of this run in the repository. */
+  run: string;
+  /** Whether the source differs after the run. Only then the tests run again. */
+  changed: boolean;
+  /** Why the changed source could not be tested. */
+  problem: string | null;
+  /** The tool whose refusal ended the run. */
+  refused_tool: string | null;
+  failed_tests: string[];
+  /** Tests that passed after the run. Null when they did not run. */
+  fail_to_pass: number | null;
+  pass_to_pass: number | null;
 };
 export type RepairTask = {
   id: string;
@@ -26,6 +38,8 @@ export type RepairTask = {
   fix_commit: string;
   fixed_on: string;
   tests: { fail_to_pass: number; pass_to_pass: number; visible_passing: number };
+  /** The tests that show the bug: they fail before the fix. */
+  failing_tests: string[];
   outcomes: Record<StrategyId, Outcome>;
 };
 export type StrategyId = "reference-patch" | "local-model" | "local-model-iterative";
@@ -38,8 +52,10 @@ export type Strategy = {
 };
 export type Repairs = {
   source: string;
+  recorded: string;
   machine: Machine;
   model: string;
+  model_vram_bytes: number;
   budget: {
     context_size: number;
     max_output_tokens: number;
@@ -94,6 +110,7 @@ export type Variant = {
 export type Experiment = {
   id: string;
   source: string;
+  recorded: string;
   machine: Machine;
   variants: Variant[];
   decision: {
@@ -105,6 +122,7 @@ export type Experiment = {
 
 export type Models = {
   source: string;
+  recorded: string;
   machine: Machine;
   profiles: { id: string; model: string; placement: string; tasks: TaskResult[] }[];
 };
@@ -122,6 +140,7 @@ export type Target = {
 };
 export type Release = {
   source: string;
+  recorded: string;
   machine: Machine;
   status: string;
   samples: number;

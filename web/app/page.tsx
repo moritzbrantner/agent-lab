@@ -9,10 +9,6 @@ export const metadata: Metadata = {
   description: "Which real bugs a local language model can fix, and what each attempt costs.",
 };
 
-const signatures = Object.fromEntries(
-  site.failures.repairs.signatures.map(({ id, description }) => [id, description]),
-);
-
 export default function Page() {
-  return <RepairsPage repairs={site.repairs} signatures={signatures} />;
+  return <RepairsPage repairs={site.repairs} />;
 }

@@ -1,33 +1,40 @@
 "use client";
 
 import { ChartBars } from "@moritzbrantner/charts/plain";
-import { Table, type TableColumnDef } from "@moritzbrantner/tables/table";
-import { Badge } from "@moritzbrantner/ui/components/stable/badge";
+import { Button } from "@moritzbrantner/ui/components/stable/button";
 import {
   DescriptionList,
   DescriptionListDetail,
   DescriptionListItem,
   DescriptionListTerm,
 } from "@moritzbrantner/ui/components/stable/description-list";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@moritzbrantner/ui/components/stable/dialog";
+import { Dialog } from "@moritzbrantner/ui/components/stable/dialog";
 import { PageContent, SectionGrid } from "@moritzbrantner/ui/shell";
 import Link from "next/link";
 import { type ReactNode, Suspense } from "react";
 
+import { failureName } from "../lib/failures";
 import { type Query, useQuery } from "../lib/query";
 import type { Outcome, RepairTask, Repairs, Strategy, StrategyId } from "../lib/site";
-import { count, plain, seconds, strategies } from "../lib/words";
+import { count, day, gibibytes, modelName, plain, seconds, strategies, times } from "../lib/words";
+import { Bug } from "./bug";
 import { SelectField } from "./fields";
 import { Heading, Panel } from "./panel";
-import { Chart, Choice, Source, Title, numeric } from "./shared";
+import {
+  Chart,
+  Choice,
+  type Column,
+  External,
+  StackedTable,
+  Status,
+  Title,
+  fileLink,
+  folderLink,
+  machineName,
+  numeric,
+} from "./shared";
 
-type Props = { repairs: Repairs; signatures: Record<string, string> };
+type Props = { repairs: Repairs };
 
 export function RepairsPage(props: Props) {
   return (
@@ -42,29 +49,69 @@ function Linked(props: Props) {
   return <View {...props} query={query} setQuery={(next) => setQuery(next, "push")} />;
 }
 
+const inputTokens = (row: Strategy) => row.totals.input_tokens;
 const costs = [
-  { id: "time", label: "Time", of: (row: Strategy) => row.totals.wall_seconds, format: seconds },
-  { id: "input", label: "Tokens read", of: (row: Strategy) => row.totals.input_tokens },
-  { id: "output", label: "Tokens written", of: (row: Strategy) => row.totals.output_tokens },
-  { id: "calls", label: "Tool calls", of: (row: Strategy) => row.totals.tool_calls },
+  {
+    id: "time",
+    label: "Time",
+    title: "Time for all bugs",
+    of: (row: Strategy) => row.totals.wall_seconds,
+    format: seconds,
+    compared: (ratio: string) => `takes ${ratio} as long as`,
+    note: "The real fix needs no model. Its time goes into running the tests.",
+  },
+  {
+    id: "input",
+    label: "Tokens read",
+    title: "Tokens read for all bugs",
+    of: inputTokens,
+    compared: (ratio: string) => `reads ${ratio} as many tokens as`,
+    note: "A token is a piece of a word. Every step reads the whole conversation again.",
+  },
+  {
+    id: "output",
+    label: "Tokens written",
+    title: "Tokens written for all bugs",
+    of: (row: Strategy) => row.totals.output_tokens,
+    compared: (ratio: string) => `writes ${ratio} as many tokens as`,
+    note: "A token is a piece of a word.",
+  },
+  {
+    id: "calls",
+    label: "Tool calls",
+    title: "Tool calls for all bugs",
+    of: (row: Strategy) => row.totals.tool_calls,
+    compared: (ratio: string) => `makes ${ratio} as many tool calls as`,
+    note: "A tool searches the source, reads it, edits it or runs the tests.",
+  },
 ];
 const models: StrategyId[] = ["local-model", "local-model-iterative"];
 const passed = (row: Strategy) => row.development.passed + row.held_out.passed;
-const solved = (task: RepairTask) => models.some((id) => task.outcomes[id].status === "pass");
+const solves = (task: RepairTask, id: StrategyId) => task.outcomes[id].status === "pass";
+const solved = (task: RepairTask) => models.some((id) => solves(task, id));
+const results: { id: string; label: string; has(task: RepairTask): boolean }[] = [
+  { id: "solved", label: "Fixed by the model", has: solved },
+  { id: "failed", label: "Not fixed", has: (task) => !solved(task) },
+  {
+    id: "changed",
+    label: "Not fixed, but code changed",
+    has: (task) => !solved(task) && models.some((id) => task.outcomes[id].changed),
+  },
+];
 
 function View(props: Props & { query: URLSearchParams; setQuery(query: Query): void }) {
-  const { repairs, signatures, query, setQuery } = props;
-  const { tasks, budget } = repairs;
+  const { repairs, query, setQuery } = props;
+  const { tasks, budget, machine } = repairs;
   const kinds = [...new Set(tasks.map((task) => task.category))].sort();
 
   const cost = costs.find(({ id }) => id === query.get("cost")) ?? costs[0]!;
   const kind = kinds.find((entry) => entry === query.get("kind")) ?? "";
-  const result = ["solved", "failed"].find((entry) => entry === query.get("result")) ?? "";
+  const result = results.find(({ id }) => id === query.get("result"));
   const chosen = tasks.find(({ id }) => id === query.get("task"));
   const state: Query = {
     cost: cost === costs[0] ? "" : cost.id,
     kind,
-    result,
+    result: result?.id,
     task: chosen?.id,
   };
   const change = (next: Query) => setQuery({ ...state, ...next });
@@ -77,9 +124,43 @@ function View(props: Props & { query: URLSearchParams; setQuery(query: Query): v
   const bars = (value: (row: Strategy) => number) =>
     ordered.map((row) => ({ id: row.id, ...strategies[row.id], value: value(row) }));
   const shown = tasks.filter(
-    (task) =>
-      (!kind || task.category === kind) && (!result || solved(task) === (result === "solved")),
+    (task) => (!kind || task.category === kind) && (!result || result.has(task)),
   );
+  const failedRuns = tasks.flatMap((task) =>
+    models.filter((id) => !solves(task, id)).map((id) => task.outcomes[id]),
+  );
+  const sameBugs = tasks.every((task) => solves(task, models[0]!) === solves(task, models[1]!));
+
+  const modes: [StrategyId, string][] = [
+    [
+      "local-model",
+      "The model gets the bug report and may search, read and edit the source and run the tests. The first request that a tool refuses ends the run.",
+    ],
+    [
+      "local-model-iterative",
+      `The same, but every refused request and failed check goes back to the model, for up to ${budget.max_steps} steps.`,
+    ],
+    [
+      "reference-patch",
+      "Python's own fix, applied with the same tools. It shows that every bug can be fixed here and that the tests notice it.",
+    ],
+  ];
+  const facts: [string, ReactNode][] = [
+    [
+      "Model",
+      `${modelName(repairs.model)} (${repairs.model}). It took up to ${gibibytes(repairs.model_vram_bytes)} of graphics memory and could see ${count(budget.context_size)} tokens at a time.`,
+    ],
+    ["Machine", `${machineName(machine).replace(/^an /, "")}.`],
+    [
+      "Runs",
+      `One per bug and way of working, at temperature 0, where a repeat gives the same reply. With ${passed(attempt)} of ${tasks.length} fixed, read this as "rarely", not as an exact rate.`,
+    ],
+    ["Results added on", `${day(repairs.recorded)}.`],
+    [
+      "Keep in mind",
+      "The model may have seen these fixes in training, since the history of Python is public.",
+    ],
+  ];
 
   return (
     <PageContent>
@@ -92,7 +173,7 @@ function View(props: Props & { query: URLSearchParams; setQuery(query: Query): v
           <Chart title={`Bugs fixed, of ${tasks.length}`}>
             <ChartBars ariaLabel="Bugs fixed" bars={bars(passed)} maximum={tasks.length} />
           </Chart>
-          <Chart title="Cost of all bugs together">
+          <Chart title={cost.title}>
             <Choice
               label="Cost"
               value={cost.id}
@@ -100,21 +181,22 @@ function View(props: Props & { query: URLSearchParams; setQuery(query: Query): v
               onValue={(id) => change({ cost: id === costs[0]!.id ? "" : id })}
             />
             <ChartBars ariaLabel={cost.label} bars={bars(cost.of)} formatValue={cost.format} />
+            <p className="max-w-prose">
+              With feedback, the model {cost.compared(times(cost.of(feedback), cost.of(attempt)))}{" "}
+              in one attempt, and fixes {sameBugs ? "the same" : "other"} {passed(feedback)} bugs.{" "}
+              {cost.note}
+            </p>
           </Chart>
         </SectionGrid>
-        <p className="max-w-prose">
-          With feedback, every rejected edit and failed check goes back to the model, up to{" "}
-          {budget.max_steps} steps. It then reads{" "}
-          {count(feedback.totals.input_tokens / attempt.totals.input_tokens)} times as many tokens
-          and fixes {passed(feedback)} bugs. Replaying the real fix through the same tools shows
-          that every task can be solved.
-        </p>
-        <Source machine={repairs.machine} path="docs/corpus.md">
-          {repairs.model}, one run per bug at temperature 0. The model may have seen the public
-          history of Python in training.
-        </Source>
+        <Facts
+          facts={modes.map(([id, text]) => [strategies[id].label, text] as [string, ReactNode])}
+        />
       </Panel>
-      <Panel name="Bugs" title="The bugs">
+      <Panel
+        name="Bugs"
+        title={`The ${tasks.length} bugs`}
+        description={`In ${failedRuns.filter((run) => !run.changed).length} of ${failedRuns.length} failed runs, the model did not change a single line. Open a bug to see how its runs went.`}
+      >
         <div className="grid gap-4 sm:max-w-xl sm:grid-cols-2">
           <SelectField
             label="Kind"
@@ -124,40 +206,78 @@ function View(props: Props & { query: URLSearchParams; setQuery(query: Query): v
           />
           <SelectField
             label="Result"
-            value={result}
+            value={result?.id ?? ""}
             onValue={(next) => change({ result: next })}
-            options={[
-              ["", "All results"],
-              ["solved", "Fixed by the model"],
-              ["failed", "Not fixed"],
-            ]}
+            options={[["", "All results"], ...results.map(({ id, label }) => [id, label] as const)]}
           />
         </div>
-        <Table
+        <p role="status" className="text-sm text-muted-foreground">
+          {shown.length === tasks.length
+            ? `All ${tasks.length} bugs`
+            : `${shown.length} of ${tasks.length} bugs`}
+        </p>
+        <StackedTable
           ariaLabel="Bugs"
-          density="compact"
           columns={columns(state)}
           rows={shown}
           rowKey="id"
-          emptyState="No bug of this kind has this result."
+          emptyState={
+            <div className="grid justify-items-center gap-3 py-4">
+              <p>No bug of this kind has this result.</p>
+              <Button
+                className="min-h-10"
+                variant="outline"
+                onClick={() => change({ kind: "", result: "" })}
+              >
+                Show all bugs
+              </Button>
+            </div>
+          }
         />
+      </Panel>
+      <Panel name="Method" title="How it was measured">
+        <Facts facts={facts} />
+        <p className="flex flex-wrap gap-x-6">
+          <External href={fileLink("docs/corpus.md")}>How the bugs were chosen and tested</External>
+          <External href={folderLink(repairs.source)}>All results and runs</External>
+        </p>
       </Panel>
       <Dialog
         open={chosen !== undefined}
         onOpenChange={(open) => (open ? undefined : change({ task: "" }))}
       >
-        {chosen ? <Task task={chosen} signatures={signatures} /> : null}
+        {chosen ? <Bug task={chosen} /> : null}
       </Dialog>
     </PageContent>
   );
 }
 
-function Result({ outcome }: { outcome: Outcome }) {
-  if (outcome.status === "pass") return <Badge>Fixed</Badge>;
-  return <>{outcome.signature ? plain(outcome.signature) : "Failed"}</>;
+function Facts({ facts }: { facts: readonly (readonly [string, ReactNode])[] }) {
+  return (
+    <DescriptionList>
+      {facts.map(([term, detail]) => (
+        <DescriptionListItem key={term}>
+          <DescriptionListTerm>{term}</DescriptionListTerm>
+          <DescriptionListDetail className="max-w-prose">{detail}</DescriptionListDetail>
+        </DescriptionListItem>
+      ))}
+    </DescriptionList>
+  );
 }
 
-function columns(state: Query): TableColumnDef<RepairTask>[] {
+function Result({ outcome }: { outcome: Outcome }) {
+  if (outcome.status === "pass") return <Status good>Fixed</Status>;
+  return (
+    <div className="grid justify-items-start gap-1">
+      <Status good={false}>Not fixed</Status>
+      <span className="text-xs text-muted-foreground">
+        {outcome.signature ? failureName(outcome.signature) : "Failed"}
+      </span>
+    </div>
+  );
+}
+
+function columns(state: Query): Column<RepairTask>[] {
   const href = (task: string) => {
     const entries = Object.entries({ ...state, task }).filter(([, value]) => value);
     return `/?${new URLSearchParams(entries as [string, string][])}`;
@@ -169,16 +289,21 @@ function columns(state: Query): TableColumnDef<RepairTask>[] {
       accessor: "title",
       minWidth: "13rem",
       cell: ({ row }) => (
-        <Link className="underline" href={href(row.id)} scroll={false}>
+        <Link
+          className="inline-block py-2.5 underline underline-offset-4"
+          href={href(row.id)}
+          scroll={false}
+        >
           <Title>{row.title}</Title>
         </Link>
       ),
     },
-    ...models.map((id): TableColumnDef<RepairTask> => ({
+    ...models.map((id): Column<RepairTask> => ({
       id,
       header: strategies[id].label,
       accessor: ({ outcomes }) => outcomes[id].status,
       minWidth: "11rem",
+      short: true,
       cell: ({ row }) => <Result outcome={row.outcomes[id]} />,
     })),
     {
@@ -186,94 +311,8 @@ function columns(state: Query): TableColumnDef<RepairTask>[] {
       header: "Kind",
       accessor: ({ category }) => plain(category),
       minWidth: "9rem",
+      short: true,
     },
-    numeric("lines", "Changed lines", (row) => row.changed_lines, count),
+    numeric("lines", "Lines in the real fix", (row) => row.changed_lines, count),
   ];
-}
-
-const outside = (href: string, text: string) => (
-  <a className="underline" href={href}>
-    {text}
-  </a>
-);
-
-function Task({ task, signatures }: { task: RepairTask; signatures: Record<string, string> }) {
-  const python = "https://github.com/python/cpython";
-  const facts: [string, ReactNode][] = [
-    ["Kind", plain(task.category)],
-    ["Fixed in Python on", task.fixed_on],
-    [
-      "File",
-      <code key="file">{task.files.map((file) => file.replace("src/", "")).join(", ")}</code>,
-    ],
-    ["Lines changed by the real fix", count(task.changed_lines)],
-    ["Tests that the fix must turn green", count(task.tests.fail_to_pass)],
-    ["Tests that must stay green", count(task.tests.pass_to_pass)],
-    [
-      "In Python's repository",
-      <span key="links" className="flex flex-wrap gap-3">
-        {outside(`${python}/issues/${task.issue.replace("gh-", "")}`, "Issue")}
-        {outside(`${python}/commit/${task.fix_commit}`, "Real fix")}
-      </span>,
-    ],
-  ];
-  const reasons = models.flatMap((id) => {
-    const { signature } = task.outcomes[id];
-    return signature ? [{ id, label: strategies[id].label, text: signatures[signature] }] : [];
-  });
-  return (
-    <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-2xl">
-      <DialogHeader className="pr-8">
-        <DialogTitle className="wrap-anywhere">
-          <Title>{task.title}</Title>
-        </DialogTitle>
-        <DialogDescription>
-          {task.split === "held-out"
-            ? "Held out from the development of the agent."
-            : "Open to the development of the agent."}
-        </DialogDescription>
-      </DialogHeader>
-      <Table
-        ariaLabel="Results of this bug"
-        className="min-w-0"
-        density="compact"
-        rowKey="id"
-        rows={(Object.keys(strategies) as StrategyId[]).map((id) => ({
-          id,
-          ...task.outcomes[id],
-        }))}
-        columns={[
-          {
-            id: "strategy",
-            header: "",
-            accessor: ({ id }) => strategies[id].label,
-            minWidth: "8rem",
-          },
-          {
-            id: "result",
-            header: "Result",
-            accessor: "status",
-            cell: ({ row }) => <Result outcome={row} />,
-          },
-          numeric<Outcome>("time", "Time", (row) => row.wall_seconds, seconds),
-          numeric<Outcome>("input", "Tokens read", (row) => row.input_tokens, count),
-          numeric<Outcome>("output", "Tokens written", (row) => row.generated_tokens, count),
-          numeric<Outcome>("tools", "Tool calls", (row) => row.tool_calls, count),
-        ]}
-      />
-      {reasons.map(({ id, label, text }) => (
-        <p key={id}>
-          {label}: {text}
-        </p>
-      ))}
-      <DescriptionList>
-        {facts.map(([term, detail]) => (
-          <DescriptionListItem key={term}>
-            <DescriptionListTerm>{term}</DescriptionListTerm>
-            <DescriptionListDetail className="wrap-anywhere">{detail}</DescriptionListDetail>
-          </DescriptionListItem>
-        ))}
-      </DescriptionList>
-    </DialogContent>
-  );
 }
