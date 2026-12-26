@@ -1,15 +1,15 @@
 "use client";
 
 import { ChartBars, ChartLines } from "@moritzbrantner/charts/plain";
-import { Table, type TableColumnDef } from "@moritzbrantner/tables/table";
+import { Table } from "@moritzbrantner/tables/table";
 import { Badge } from "@moritzbrantner/ui/components/stable/badge";
 import { PageContent, SectionGrid } from "@moritzbrantner/ui/shell";
 
 import { type LoopRow, loopName, loops } from "../lib/loop";
 import type { Models, Release, Target } from "../lib/site";
-import { count, gibibytes, seconds, taskName } from "../lib/words";
+import { count, gibibytes, modelName, seconds, taskName } from "../lib/words";
 import { Heading, Panel } from "./panel";
-import { Chart, Source, numeric } from "./shared";
+import { Chart, type Column, Source, StackedTable, Status, numeric } from "./shared";
 
 export function BenchmarksPage({ models, release }: { models: Models; release: Release }) {
   return (
@@ -27,7 +27,7 @@ export function BenchmarksPage({ models, release }: { models: Models; release: R
 
 type Profile = Models["profiles"][number];
 const profileName = ({ model, placement }: Profile) =>
-  `${model.replace("qwen2.5-coder:", "")}, ${placement}`;
+  `${modelName(model).replace("Qwen2.5 Coder ", "").replace(" per weight", "")}, ${placement}`;
 const solved = ({ tasks }: Profile) => tasks.filter((task) => task.passed === task.samples).length;
 const peak = ({ tasks }: Profile) => Math.max(...tasks.map((task) => task.peak_vram_bytes));
 
@@ -41,23 +41,26 @@ function SmallTasks({ models }: { models: Models }) {
       value: value(profile),
     }));
   return (
-    <Panel name="Models" title="Only the large model solves any small task">
+    <Panel
+      name="Models"
+      title="Only the large model solves any small task"
+      description="7B has 7 billion weights and 0.5B half a billion. With 4 bits per weight a model needs less memory than with 8, but is less exact."
+    >
       <SectionGrid columns="two">
         <Chart title={`Tasks solved, of ${tasks.length}`}>
           <ChartBars ariaLabel="Tasks solved" bars={bars(solved)} maximum={tasks.length} />
         </Chart>
-        <Chart title="Graphics memory">
+        <Chart title="Most graphics memory in use">
           <ChartBars ariaLabel="Graphics memory" bars={bars(peak)} formatValue={gibibytes} />
         </Chart>
       </SectionGrid>
-      <Table
+      <StackedTable
         ariaLabel="Small tasks by model"
-        density="compact"
         rows={tasks}
         rowKey={(task: string) => task}
         columns={[
           { id: "task", header: "Task", accessor: taskName, minWidth: "9rem" },
-          ...profiles.map((profile): TableColumnDef<string> => ({
+          ...profiles.map((profile): Column<string> => ({
             id: profile.id,
             header: profileName(profile),
             align: "end",
@@ -71,8 +74,9 @@ function SmallTasks({ models }: { models: Models }) {
           })),
         ]}
       />
-      <Source machine={models.machine} path={models.source}>
+      <Source machine={models.machine} path={models.source} recorded={models.recorded}>
         All models are Qwen2.5 Coder. The table has the runs solved and the average time of a run.
+        Five runs of a task at temperature 0 are one observation.
       </Source>
     </Panel>
   );
@@ -104,13 +108,14 @@ function Loop() {
           yScale="log"
         />
       </Chart>
+      {/* Short numbers are easier to compare in columns, so this one scrolls on a phone. */}
       <Table
         ariaLabel="All run lengths"
         density="compact"
         rows={rows}
         rowKey={(row) => `${row.name} ${row.steps}`}
         columns={[
-          { id: "name", header: "Run", accessor: "name", minWidth: "14rem" },
+          { id: "name", header: "Run", accessor: "name", minWidth: "8rem" },
           numeric<LoopRow>("steps", "Steps", (row) => row.steps, count),
           numeric<LoopRow>("calls", "Model calls", (row) => row.model_calls, count),
           numeric<LoopRow>("bytes", "Bytes sent", (row) => row.request_bytes, count),
@@ -160,15 +165,16 @@ function limit({ aggregation, field, operator, limit: value }: Target) {
 function Targets({ release }: { release: Release }) {
   const required = release.targets.filter((target) => target.required);
   const reached = required.filter((target) => target.status === "pass").length;
+  const missed = required.filter((target) => target.status === "fail");
+  const onlySolving = missed.every((target) => target.aggregation === "success_rate");
   return (
     <Panel
       name="Targets"
       title={`The agent reaches ${reached} of ${required.length} targets for everyday use`}
-      description="A target counts only when every task it covers reaches it. Missing measurements never count as reached."
+      description={`${onlySolving ? `The ${missed.length} missed targets are all about solving tasks, not about time, memory or safety. ` : ""}A target counts only when every task it covers reaches it. Missing measurements never count as reached.`}
     >
-      <Table
+      <StackedTable
         ariaLabel="Targets"
-        density="compact"
         rows={release.targets}
         rowKey="id"
         columns={[
@@ -178,7 +184,7 @@ function Targets({ release }: { release: Release }) {
             accessor: ({ id }) => targets[id] ?? id,
             minWidth: "16rem",
           },
-          { id: "limit", header: "Limit", accessor: limit, minWidth: "10rem" },
+          { id: "limit", header: "Limit", accessor: limit, minWidth: "10rem", short: true },
           {
             id: "tasks",
             header: "Tasks that reach it",
@@ -192,17 +198,19 @@ function Targets({ release }: { release: Release }) {
             accessor: ({ status }) => results[status],
             cell: ({ row }) => (
               <>
-                <Badge variant={row.status === "pass" ? "default" : "outline"}>
-                  {results[row.status]}
-                </Badge>
+                {row.status === "unavailable" ? (
+                  <Badge variant="outline">{results.unavailable}</Badge>
+                ) : (
+                  <Status good={row.status === "pass"}>{results[row.status]}</Status>
+                )}
                 {row.required ? null : " optional"}
               </>
             ),
           },
         ]}
       />
-      <Source machine={release.machine} path="docs/releases.md">
-        qwen2.5-coder:7b Q4_K_M, {release.samples} runs, five per task.
+      <Source machine={release.machine} path="docs/releases.md" recorded={release.recorded}>
+        {modelName("qwen2.5-coder:7b Q4_K_M")}. {release.samples} runs, five per task.
       </Source>
     </Panel>
   );
