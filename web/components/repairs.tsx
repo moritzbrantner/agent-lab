@@ -114,7 +114,10 @@ function View(props: Props & { query: URLSearchParams; setQuery(query: Query): v
     result: result?.id,
     task: chosen?.id,
   };
-  const change = (next: Query) => setQuery({ ...state, ...next });
+  // Values the page does not know, as in a broken link, leave the address with the next change.
+  const unknown = Object.keys(state).filter((key) => query.get(key) && !state[key]);
+  const change = (next: Query) =>
+    setQuery({ ...Object.fromEntries(unknown.map((key) => [key, ""])), ...next });
 
   const ordered = (Object.keys(strategies) as StrategyId[]).map((id) =>
     repairs.strategies.find((row) => row.id === id)!,
