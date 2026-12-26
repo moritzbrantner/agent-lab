@@ -18,7 +18,7 @@
   "dependencies": {
     "@moritzbrantner/charts": "github:moritzbrantner/charts#ff78b5ee05d620ebd920a07ec2ac81d90b1f2c80",
     "@moritzbrantner/tables": "github:moritzbrantner/tables#5d008a589514f4a0e5869ed8c8aa93edcc9f9aa4",
-    "@moritzbrantner/ui": "github:moritzbrantner/ui#be6e1ccdfb53889190193a2b31c95cf904d90bb2",
+    "@moritzbrantner/ui": "github:moritzbrantner/ui#ffad83b4d7a59952475796379dd0484b18893710",
     "lucide-react": "^1.7.0",
     "next": "16.5.3",
     "react": "19.3.1",
