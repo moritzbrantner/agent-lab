@@ -8,7 +8,22 @@ export const metadata: Metadata = {
   description: "The first step that went wrong in every failed run of a local coding agent.",
 };
 
+const { model, machine, tasks } = site.repairs;
+const bugs = Object.fromEntries(tasks.map(({ id, title }) => [id, title]));
+const runs = tasks.flatMap(({ outcomes }) => Object.values(outcomes));
+const unmatched = {
+  refused: runs.filter((run) => run.refused_tool === "replace_text").length,
+  missed: runs.filter((run) => run.signature === "edit-target-not-found").length,
+};
+
 export default function Page() {
-  const { model, machine } = site.repairs;
-  return <FailuresPage failures={site.failures} machine={machine} model={model} />;
+  return (
+    <FailuresPage
+      bugs={bugs}
+      failures={site.failures}
+      machine={machine}
+      model={model}
+      unmatched={unmatched}
+    />
+  );
 }
