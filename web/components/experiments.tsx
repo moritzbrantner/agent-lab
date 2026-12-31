@@ -25,8 +25,9 @@ import { Chart, Choice, type Column, Source, StackedTable, numeric } from "./sha
 type Props = { experiments: Experiment[] };
 
 export function ExperimentsPage(props: Props) {
+  // The exported page is the fallback. Nothing keeps a choice there, so it gets no way to take one.
   return (
-    <Suspense fallback={<View {...props} query={new URLSearchParams()} setQuery={() => {}} />}>
+    <Suspense fallback={<View {...props} query={new URLSearchParams()} setQuery={undefined} />}>
       <Linked {...props} />
     </Suspense>
   );
@@ -42,16 +43,20 @@ const title = ({ id }: Experiment) => ideas[id]!.title;
 const tried = (experiment: Experiment) =>
   experiment.variants.filter(({ id, verdict }) => verdict && id !== "reference-patch");
 
-function View(props: Props & { query: URLSearchParams; setQuery(query: Query): void }) {
+function View(
+  props: Props & { query: URLSearchParams; setQuery: ((query: Query) => void) | undefined },
+) {
   const { experiments, query, setQuery } = props;
   const first = experiments[0]!;
   const experiment = experiments.find(({ id }) => id === query.get("experiment")) ?? first;
   const measure = measures.find(({ id }) => id === query.get("measure")) ?? measures[0]!;
-  const show = (id: string, by: Measure) =>
-    setQuery({
-      experiment: id === first.id ? "" : id,
-      measure: by === measures[0]!.id ? "" : by,
-    });
+  const show =
+    setQuery &&
+    ((id: string, by: Measure) =>
+      setQuery({
+        experiment: id === first.id ? "" : id,
+        measure: by === measures[0]!.id ? "" : by,
+      }));
   const more = experiments.filter((entry) =>
     tried(entry).some((variant) => solved(variant) > solved(entry.variants[0]!)),
   ).length;
@@ -84,7 +89,7 @@ function View(props: Props & { query: URLSearchParams; setQuery(query: Query): v
           <SelectField
             label="Idea"
             value={experiment.id}
-            onValue={(id) => show(id, measure.id)}
+            onValue={show && ((id) => show(id, measure.id))}
             options={experiments.map((entry) => [entry.id, title(entry)] as const)}
           />
         </div>
@@ -99,7 +104,7 @@ function View(props: Props & { query: URLSearchParams; setQuery(query: Query): v
               label="Cost"
               value={measure.id}
               options={measures}
-              onValue={(id) => show(experiment.id, id)}
+              onValue={show && ((id: Measure) => show(experiment.id, id))}
             />
             <ChartBars
               ariaLabel={measure.label}

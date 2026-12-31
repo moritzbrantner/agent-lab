@@ -24,8 +24,9 @@ type Props = {
 type On = "repairs" | "tasks";
 
 export function FailuresPage(props: Props) {
+  // The exported page is the fallback. Nothing keeps a choice there, so it gets no way to take one.
   return (
-    <Suspense fallback={<View {...props} on="repairs" show={() => {}} />}>
+    <Suspense fallback={<View {...props} on="repairs" show={undefined} />}>
       <Linked {...props} />
     </Suspense>
   );
@@ -38,7 +39,7 @@ function Linked(props: Props) {
   return <View {...props} on={on} show={show} />;
 }
 
-function View(props: Props & { on: On; show(on: On): void }) {
+function View(props: Props & { on: On; show: ((on: On) => void) | undefined }) {
   const { failures, on, show, bugs, unmatched } = props;
   const report = failures[on];
   const rows = [...report.signatures].sort((left, right) => right.samples - left.samples);

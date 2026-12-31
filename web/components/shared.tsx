@@ -15,8 +15,10 @@ export function Choice<Id extends string>(props: {
   label: string;
   value: Id;
   options: readonly { id: Id; label: string }[];
-  onValue(id: Id): void;
+  /** Undefined while nothing could keep a choice: the buttons are then disabled. */
+  onValue: ((id: Id) => void) | undefined;
 }) {
+  const { onValue } = props;
   return (
     <div role="group" aria-label={props.label} className="flex flex-wrap gap-2">
       {props.options.map(({ id, label }) => (
@@ -26,7 +28,8 @@ export function Choice<Id extends string>(props: {
           size="sm"
           variant={id === props.value ? "default" : "outline"}
           aria-pressed={id === props.value}
-          onClick={() => props.onValue(id)}
+          disabled={!onValue}
+          onClick={onValue && (() => onValue(id))}
         >
           {label}
         </Button>

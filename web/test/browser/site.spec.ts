@@ -32,6 +32,34 @@ test("the kinds and results of the bugs can be combined and shared", async ({ pa
   await expect(rows).toHaveCount(35);
 });
 
+const early = [
+  ["./", "combobox", "Kind", "Error handling", "?kind=error-handling"],
+  ["experiments/", "combobox", "Idea", "Shorten the history", "?experiment=compact-context"],
+  ["failures/", "button", "Small tasks", "", "?on=tasks"],
+] as const;
+for (const [address, role, name, option, query] of early) {
+  test(`a choice made before the scripts arrive is kept: ${name}`, async ({ page }) => {
+    // As on a slow connection, the page is only its HTML until its scripts are let through.
+    let deliver = () => {};
+    const late = new Promise<void>((resolve) => (deliver = resolve));
+    await page.route(/\.js$/, async (route) => {
+      await late;
+      await route.continue();
+    });
+    await page.goto(address, { waitUntil: "commit" });
+    const control = page.getByRole("main").getByRole(role, { name, exact: true });
+    // The visitor chooses at once. The control may make them wait for the scripts, but not forget.
+    const chosen = option ? control.selectOption(option) : control.click();
+    await Promise.race([chosen, expect(control).toBeDisabled()]);
+    deliver();
+    await chosen;
+    await expect(page).toHaveURL((url) => url.search === query);
+    await (option
+      ? expect(control).toHaveValue(query.split("=")[1]!)
+      : expect(control).toHaveAttribute("aria-pressed", "true"));
+  });
+}
+
 test("a bug leads to its source and says why the model failed", async ({ page }) => {
   await page.goto("./?task=hmac-copy-attributes");
   const dialog = page.getByRole("dialog", { name: "HMAC.copy() does not correctly copy" });

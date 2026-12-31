@@ -37,8 +37,9 @@ import {
 type Props = { repairs: Repairs };
 
 export function RepairsPage(props: Props) {
+  // The exported page is the fallback. Nothing keeps a choice there, so it gets no way to take one.
   return (
-    <Suspense fallback={<View {...props} query={new URLSearchParams()} setQuery={() => {}} />}>
+    <Suspense fallback={<View {...props} query={new URLSearchParams()} setQuery={undefined} />}>
       <Linked {...props} />
     </Suspense>
   );
@@ -99,7 +100,9 @@ const results: { id: string; label: string; has(task: RepairTask): boolean }[] =
   },
 ];
 
-function View(props: Props & { query: URLSearchParams; setQuery(query: Query): void }) {
+function View(
+  props: Props & { query: URLSearchParams; setQuery: ((query: Query) => void) | undefined },
+) {
   const { repairs, query, setQuery } = props;
   const { tasks, budget, machine } = repairs;
   const kinds = [...new Set(tasks.map((task) => task.category))].sort();
@@ -116,8 +119,10 @@ function View(props: Props & { query: URLSearchParams; setQuery(query: Query): v
   };
   // Values the page does not know, as in a broken link, leave the address with the next change.
   const unknown = Object.keys(state).filter((key) => query.get(key) && !state[key]);
-  const change = (next: Query) =>
-    setQuery({ ...Object.fromEntries(unknown.map((key) => [key, ""])), ...next });
+  const change =
+    setQuery &&
+    ((next: Query) =>
+      setQuery({ ...Object.fromEntries(unknown.map((key) => [key, ""])), ...next }));
 
   const ordered = (Object.keys(strategies) as StrategyId[]).map((id) =>
     repairs.strategies.find((row) => row.id === id)!,
@@ -181,7 +186,7 @@ function View(props: Props & { query: URLSearchParams; setQuery(query: Query): v
               label="Cost"
               value={cost.id}
               options={costs}
-              onValue={(id) => change({ cost: id === costs[0]!.id ? "" : id })}
+              onValue={change && ((id) => change({ cost: id === costs[0]!.id ? "" : id }))}
             />
             <ChartBars ariaLabel={cost.label} bars={bars(cost.of)} formatValue={cost.format} />
             <p className="max-w-prose">
@@ -204,13 +209,13 @@ function View(props: Props & { query: URLSearchParams; setQuery(query: Query): v
           <SelectField
             label="Kind"
             value={kind}
-            onValue={(next) => change({ kind: next })}
+            onValue={change && ((next) => change({ kind: next }))}
             options={[["", "All kinds"], ...kinds.map((id) => [id, plain(id)] as const)]}
           />
           <SelectField
             label="Result"
             value={result?.id ?? ""}
-            onValue={(next) => change({ result: next })}
+            onValue={change && ((next) => change({ result: next }))}
             options={[["", "All results"], ...results.map(({ id, label }) => [id, label] as const)]}
           />
         </div>
@@ -230,7 +235,8 @@ function View(props: Props & { query: URLSearchParams; setQuery(query: Query): v
               <Button
                 className="min-h-10"
                 variant="outline"
-                onClick={() => change({ kind: "", result: "" })}
+                disabled={!change}
+                onClick={change && (() => change({ kind: "", result: "" }))}
               >
                 Show all bugs
               </Button>
@@ -247,7 +253,7 @@ function View(props: Props & { query: URLSearchParams; setQuery(query: Query): v
       </Panel>
       <Dialog
         open={chosen !== undefined}
-        onOpenChange={(open) => (open ? undefined : change({ task: "" }))}
+        onOpenChange={change && ((open) => (open ? undefined : change({ task: "" })))}
       >
         {chosen ? <Bug task={chosen} /> : null}
       </Dialog>
