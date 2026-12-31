@@ -12,9 +12,11 @@ export type Option = readonly [value: string, label: string];
 export function SelectField(props: {
   label: string;
   value: string;
-  onValue(value: string): void;
+  /** Undefined while nothing could keep a choice: the field is then disabled and takes none. */
+  onValue: ((value: string) => void) | undefined;
   options: readonly Option[];
 }) {
+  const { onValue } = props;
   const id = useId();
   return (
     <Field>
@@ -23,7 +25,8 @@ export function SelectField(props: {
         id={id}
         className="w-full"
         value={props.value}
-        onChange={(event) => props.onValue(event.currentTarget.value)}
+        disabled={!onValue}
+        onChange={onValue && ((event) => onValue(event.currentTarget.value))}
       >
         {props.options.map(([option, text]) => (
           <NativeSelectOption key={option} value={option}>
